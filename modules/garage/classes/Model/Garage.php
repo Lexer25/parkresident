@@ -110,7 +110,7 @@ class Model_Garage extends Model {
             FROM hl_orgaccess hloa
             JOIN organization o ON o.id_org = hloa.id_org
             JOIN people p ON p.id_org = o.id_org
-            JOIN card c ON c.id_pep = p.id_pep and c.id_cardtype=4';
+            JOIN card c ON c.id_pep = p.id_pep and c.id_cardtype in (1, 4)';
 
 		try
 			{
@@ -131,6 +131,7 @@ class Model_Garage extends Model {
 				'NAME'=>Arr::get($key, 'SURNAME'),
 				'GRZ'=>Arr::get($key, 'ID_CARD'),
 				'ACTIVE'=>Arr::get($key, 'ACTIVE'),
+				'ID_CARDTYPE'=>Arr::get($key, 'ID_CARDTYPE'),
 				);
 		}
 		}

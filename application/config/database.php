@@ -6,7 +6,6 @@ return array
 		'type'			=> 'pdo',
 		'connection'	=> array(
 			//'dsn'		=> 'odbc:SDUO',
-			//'dsn'		=> 'odbc:ParkResident',
 			'dsn'		=> 'odbc:HL',
 			'charset'   => 'windows-1251',
 			'username'	=> 'SYSDBA',

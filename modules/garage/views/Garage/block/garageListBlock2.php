@@ -17,9 +17,9 @@
 					<th><?php echo __('Название гаража')?></th>
 					<th><?php echo __('Прим.')?></th>
 					<th><?php echo __('Кол-во квартир<br>(название)');?></th>
-					<th><?php echo __('Кол-во ГРЗ<br>(ГРЗ, модель)');?></th>
+					<th><?php echo __('Кол-во идентификаторов<br>(номер, владелец)');?></th>
 					<th><?php echo __('Кол-во машиномест<br>(номера машиномест)');?></th>
-					<th><?php echo __('Количество ГРЗ на территории<br>Перечень<br>Дата въезда');?></th>
+					<th><?php echo __('Количество идентификаторов на территории<br>Перечень<br>Дата въезда');?></th>
 					<th><?php echo __('Осталось<br>свободных<br>мест');?></th>
 					<th><?php echo __('Удалить');?></th>
 					
@@ -78,7 +78,7 @@
 								foreach(Arr::get($value, 'grzList') as $key2=>$value2)
 								{
 									//echo Debug::vars($key,$value); exit;
-									echo HTML::anchor('grz/history/'.Arr::get($value2, 'GRZ'), Arr::get($value2, 'GRZ')).' '. iconv('windows-1251','UTF-8', Arr::get($value2, 'NAME')).'<br>';
+									echo HTML::anchor('grz/history/'.Arr::get($value2, 'GRZ'), Arr::get($value2, 'GRZ')).' ('. Arr::get($cardTypeList, Arr::get($value2, 'ID_CARDTYPE')) .') '. iconv('windows-1251','UTF-8', Arr::get($value2, 'NAME')).'<br>';
 								};
 								echo '</td>';
 								
@@ -104,7 +104,7 @@
 							
 							//вывод списка ГРЗ, уже стоящих на парковке, в две колонки. Каждая колонка - своя парковка
 							echo '<td>';
-							echo __('Всего на территории <b>count</b>', array('count'=>count(Arr::get($value, 'grzInGarageList')))).'<hr>';
+							echo __('На территории <b>count</b>', array('count'=>count(Arr::get($value, 'grzInGarageList')))).'<hr>';
 								foreach(Arr::get($value, 'parkingList') as $_key=>$_infoParking)
 								{
 									

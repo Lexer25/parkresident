@@ -105,6 +105,8 @@ if (isset($_SERVER['KOHANA_ENV']))
  * - boolean  caching     enable or disable internal caching                 FALSE
  * - boolean  expose      set the X-Powered-By header                        FALSE
  */
+ 
+ 
 Kohana::init(array(
 	'base_url'   => '/parkresident/',
 	'errors' => TRUE,
@@ -119,6 +121,21 @@ Kohana::$log->attach(new Log_File(APPPATH.'logs'));
  * Attach a file reader to config. Multiple readers are supported.
  */
 Kohana::$config->attach(new Config_File);
+
+
+//определяю режим по имения HTTP_HOST. Имя берется из C:\Windows\System32\drivers\etc\hosts из строки 127.0.0.1 dev.local
+if ($_SERVER['HTTP_HOST'] === 'dev.local') {
+    Kohana::$environment = Kohana::DEVELOPMENT; 
+	//в режиме отладке использую базу данных из папки config/development
+	Kohana::$config->attach(new Config_File('config/development'));
+} else {
+    Kohana::$environment = Kohana::PRODUCTION;
+}
+
+
+
+
+
 
 /**
  * Enable modules. Modules are referenced by a relative or absolute path.

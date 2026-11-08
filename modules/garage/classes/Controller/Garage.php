@@ -36,16 +36,23 @@ class Controller_Garage extends Controller_Template {
 	
 	public function action_index() // получить список гаражей
 	{
-		//$_SESSION['menu_active']='garage';
 		
-		$id_parking=1;
-		//echo Debug::vars('20', $_SESSION);
+		
+		
+		//echo Debug::vars('20', $_SESSION); exit;
 		$t1=microtime(true);
 		
 		$garageLst=Model::Factory('garage')->getAllGarageInfo2();// список гаражей в виде класса
+		$cardTypeList=array(
+			'1'=>'RFID',
+			'4'=>'ГРЗ'
+			);
 		
 		$garageListView=View::factory('garage/block/garageListBlock2',//подготовка таблицы гаражей. Эта таблица позже будет вставлена в общую форму
-			array('garageLst'=>$garageLst));
+			array(
+				'garageLst'=>$garageLst,
+				'cardTypeList'=>$cardTypeList
+				));
 		
 		$content = View::factory('garage/garageList', array(
 			'garageListView'=>$garageListView,

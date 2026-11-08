@@ -89,10 +89,10 @@
 	
 
   <?php
-		if (Kohana::find_file('views/setup','viewAccessLevel'))  include Kohana::find_file('views/setup','viewAccessLevel');
-		if (Kohana::find_file('views/setup','viewControlBox'))  include Kohana::find_file('views/setup','viewControlBox');
-		if (Kohana::find_file('views/setup','viewTsList'))  include Kohana::find_file('views/setup','viewTsList');
-		if (Kohana::find_file('views/setup','viewDeviceList'))  include Kohana::find_file('views/setup','viewDeviceList');
+		//if (Kohana::find_file('views/setup','viewAccessLevel'))  include Kohana::find_file('views/setup','viewAccessLevel');
+		//if (Kohana::find_file('views/setup','viewControlBox'))  include Kohana::find_file('views/setup','viewControlBox');
+		//if (Kohana::find_file('views/setup','viewTsList'))  include Kohana::find_file('views/setup','viewTsList');
+		//if (Kohana::find_file('views/setup','viewDeviceList'))  include Kohana::find_file('views/setup','viewDeviceList');
 		
   ?>
     </div>

@@ -76,7 +76,7 @@
 							.Arr::get($value,'NAME').' '
 							.Arr::get($value,'PATRONYMIC')).' ('
 							.Arr::get($value,'ID_PEP').')</td>';
-				echo '<td>'.Arr::get($value,'COMMENT').'</td>';
+				echo '<td>'.iconv('windows-1251','UTF-8', Arr::get($value,'COMMENT')).'</td>';
 				
 			echo '</tr>';	
 			$i++;

@@ -84,8 +84,16 @@
 					<button type="submit" class="btn btn-primary input-sm">Войти</button>
 			<?echo Form::close();
 			}
-			echo __('Вер.').' '.(Kohana::$config->load('artonitparking_config')->ver);
+			
+		
+
+		// номер для отображения
+		echo 'Вер. '.Kohana::$config->load('version.string'); 
+	
 		?>
+		
+
+
 			</li>
 		</ul>
 						
