@@ -4,11 +4,8 @@
         <h3 class="panel-title"><?php echo __('Редактировать сервер'); ?></h3>
     </div>
     <div class="panel-body">
-        <?php if (Session::instance()->get('error')): ?>
-            <div class="alert alert-danger"><?php echo Session::instance()->get('error'); ?></div>
-            <?php Session::instance()->delete('error'); ?>
-        <?php endif; ?>
         <?php echo Form::open('wizard/saveServer', array('accept-charset' => 'UTF-8')); ?>
+        <?php echo Form::hidden('csrf', Security::token()); ?>
         <?php echo Form::hidden('id_server', $server['ID_SERVER']); ?>
         <div class="form-group">
             <?php echo Form::label('name', __('Имя сервера')); ?>

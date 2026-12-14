@@ -1,383 +1,542 @@
 <?php defined('SYSPATH') or die('No direct script access.');
 
 /**
-* @package    ParkResident/Setup
- * @category   Base
+ * Проверка и установка таблиц/процедур базы данных СКУД.
+ *
+ * @package    ParkResident/Setup
+ * @category   Controller
  * @author     Artonit
  * @copyright  (c) 2025 Artonit Team
  * @license    http://artonit/ru
-
  */
-/*
-20.03.2025
-Checkdb - контроллера для проверки базы данных.
-цель проверки - проверить наличие необходимых таблиц в базе данных и возможность установить эти таблицы.
+class Controller_Checkdb extends Controller_SetupBase {
 
-*/
+	/**
+	 * Порядок важен для внешних ключей:
+	 * HL_GARAGE ссылается на HL_PLACE, поэтому создаётся после неё.
+	 */
+	public $tableList = array(
+		'HL_EVENTCODE',
+		'HL_EVENTS',
+		'HL_GARAGENAME',
+		'HL_ORGACCESS',
+		'HL_RESIDENT',
+		'HL_INSIDE',
+		'HL_MESSAGES',
+		'HL_PARKING',
+		'HL_PLACE',
+		'HL_GARAGE',
+		'HL_PARAM',
+		'HL_SETTING',
+		'SERVER'
+	);
 
+	public $procedureList = array(
+		'HL_UPDATE_GARAGE_NAME',
+		'VALIDATEPASS_HL_PARKING',
+		'VALIDATEPASS_HL_PARKING_2',
+		'VALIDATEPASS_HL_PARKING_3',
+		'REGISTERPASS_HL_2'
+	);
 
-class Controller_Checkdb extends Controller_Template { // класс описывает въезды и вызды (ворота) для парковочных площадок
+	public $dataList = array(
+		'HL_EVENTCODE',
+		'HL_MESSAGES',
+		'HL_RESIDENT'
+	);
 
+	public $triggerList = array(
+		'EVENTS_PARKING_HL'
+	);
 
-	public $template = 'template';
-	public $tableList=array(
-			'HL_EVENTCODE',
-			'HL_EVENTS',
-			'HL_GARAGENAME',
-			'HL_ORGACCESS',
-			'HL_GARAGE',
-			'HL_RESIDENT',
-			'HL_INSIDE',
-			'HL_MESSAGES',
-			//'HL_COUNTERS',
-			'HL_PARAM',
-			'HL_PARKING',
-			'HL_PLACE',
-			//'HL_PLACEGROUP',
-			'HL_SETTING',
-            'SERVER'
-		);
-
-	public	$procedureList=array(
-				'HL_UPDATE_GARAGE_NAME',
-
-				'VALIDATEPASS_HL_PARKING',
-				'VALIDATEPASS_HL_PARKING_2',
-				'VALIDATEPASS_HL_PARKING_3',
-				'REGISTERPASS_HL_2',
-
-			);
-
-	public	$dataList=array(
-				'HL_EVENTCODE',
-				'HL_MESSAGES',
-				'HL_RESIDENT',
-				'HL_GARAGE',
-
-			);
-
-	public	$triggerList=array(
-				'EVENTS_PARKING_HL',
-			);
-
-
-
-	public function before()
-	{
-
-			parent::before();
-			$session = Session::instance();
-
-	}
-
+	/**
+	 * Все действия, изменяющие состояние, выполняются только POST.
+	 * @var array
+	 */
+	protected $_post_actions = array('worker');
 
 	public function action_index()
 	{
-		//$_SESSION['menu_active']='rmo';
-		$id_garage = $this->request->param('id');
-		//echo Debug::vars('37');exit;
-		$tableList=$this->tableList;
-		$procedureList=$this->procedureList;
-		$dataList=$this->dataList;
-		$triggerList=$this->triggerList;
+		$db = Model::factory('Parkdb');
 
-
-		$db=Model::factory('Parkdb');
-		foreach($tableList as $key=>$value)
+		$tableListCheck = array();
+		foreach ($this->tableList as $table)
 		{
-			//echo Debug::vars('54', $value, $db->checkTableIsPresent($value));//exit;
-			$tableListCheck[$value]=$db->checkTableIsPresent($value);
-
-		}
-		//echo Debug::vars('58', $tableListCheck);exit;
-		//$db=Model::factory('Parkdb');
-		foreach($procedureList as $key=>$value)
-		{
-			//echo Debug::vars('60', $value, $db->checkProcedureIsPresent($value));//exit;
-			$procedureListCheck[$value]=$db->checkProcedureIsPresent($value);
-
+			$tableListCheck[$table] = $db->checkTableIsPresent($table);
 		}
 
-		foreach($triggerList as $key=>$value)
+		$procedureListCheck = array();
+		foreach ($this->procedureList as $procedure)
 		{
-			//echo Debug::vars('60', $value, $db->checkProcedureIsPresent($value));//exit;
-			$triggerListCheck[$value]=$db->checktriggerIsPresent($value);
-
+			$procedureListCheck[$procedure] = $db->checkProcedureIsPresent($procedure);
 		}
-		//echo Debug::vars('106', $triggerListCheck);exit;
-		$content = View::factory('setup/tableList', array(
-			'tableList'=>$tableList,
-			'tableListCheck'=>$tableListCheck,
 
-			'procedureList'=>$procedureList,
-			'procedureListCheck'=>$procedureListCheck,
+		$triggerListCheck = array();
+		foreach ($this->triggerList as $trigger)
+		{
+			$triggerListCheck[$trigger] = $db->checkTriggerIsPresent($trigger);
+		}
 
+		$tableScriptList = array();
+		foreach ($this->tableList as $table)
+		{
+			$tableScriptList[$table] = $db->hasScript($table);
+		}
 
-			'triggerList'=>$triggerList,
-			'triggerListCheck'=>$triggerListCheck,
+		$dataScriptList = array();
+		foreach ($this->dataList as $table)
+		{
+			$dataScriptList[$table] = $db->hasScript($table, TRUE);
+		}
 
-			'dataList'=>$dataList,
-
+		$content = View::factory('setup/TableList', array(
+			'parkdb'            => $db,
+			'about'             => $db->aboutDB('fb'),
+			'tableList'         => $this->tableList,
+			'tableListCheck'    => $tableListCheck,
+			'tableScriptList'   => $tableScriptList,
+			'procedureList'     => $this->procedureList,
+			'procedureListCheck'=> $procedureListCheck,
+			'triggerList'       => $this->triggerList,
+			'triggerListCheck'  => $triggerListCheck,
+			'dataList'          => $this->dataList,
+			'dataScriptList'    => $dataScriptList,
 		));
-        $this->template->content = $content;
 
+		$this->template->content = $content;
 	}
-
-
-	//25.03.2025 метод для обработки запросов в части добавления и удаления таблиц.
-	//для добавления таблицы должен быть создан массив, в котором последовательно перечислены нужные команды.
 
 	public function action_worker()
 	{
-		//echo Debug::vars('81', $_POST);
-		//echo Debug::vars('82', Arr::get($_POST, 'addTable'));
-		//echo Debug::vars('83', Arr::get($_POST, 'delTable'));//exit;
-		//обработка добавления таблицы.
-		$parkDB=Model::factory('Parkdb');
+		$parkDB = Model::factory('Parkdb');
 
-
-
-		//31.03.2025 удалить все таблицы
-		if(Arr::get($_POST, 'delAllTable'))
+		// Удалить все объекты модуля.
+		if (Arr::get($_POST, 'delAllTable'))
 		{
-			Log::instance()->add(Log::DEBUG, '114 Получена команда удалить все таблицы');
+			$errors = array();
+			$success = array();
 
-			//сначала удаляю процедуры
-			foreach(array_reverse($this->procedureList) as $key=>$value)
+			// Сначала триггеры.
+			foreach ($this->triggerList as $trigger)
 			{
-				Log::instance()->add(Log::DEBUG, '118 Удаляется процедура  '.$value);
-				if( $parkDB->delProcedure(iconv('UTF-8', 'CP1251', $value)))
+				if ( ! $parkDB->checkTriggerIsPresent($trigger))
+					continue;
+
+				if ( ! $parkDB->delTrigger($trigger))
 				{
-					Log::instance()->add(Log::DEBUG, '121 Процедура  '.$value.' удалена успешно. '.Debug::vars($parkDB->mess));
-				} else {
-
-					Log::instance()->add(Log::DEBUG, '124 Ошибка при удалении процедуры  '.$value.' . '.Debug::vars($parkDB->mess));
-				}
-
-
-			}
-
-
-			//затем удаляю таблицы
-			foreach(array_reverse($this->tableList) as $key=>$value)
-			{
-				try{
-					//Database::instance('fb')->query(NULL, 'DROP TABLE '. $value);
-					$parkDB->delTable(iconv('UTF-8', 'CP1251', $value));
-
-				} catch (Exception $e) {
-				echo Debug::vars('139', $e->getMessage());
+					$errors[] = 'Триггер '.$trigger.': '.$parkDB->mess;
 				}
 			}
 
-			//затем удаляю генераторы
-			foreach($this->tableList as $key=>$value)
+			// Затем процедуры.
+			foreach (array_reverse($this->procedureList) as $procedure)
 			{
-				try{
-					//Database::instance('fb')->query(NULL, 'DROP TABLE '. $value);
-					$parkDB->delGenerator(iconv('UTF-8', 'CP1251', $value));
+				if ( ! $parkDB->checkProcedureIsPresent($procedure))
+					continue;
 
-				} catch (Exception $e) {
-				echo Debug::vars('151', $e->getMessage());
-				}
-			}
-
-
-
-
-			$this->redirect('/checkdb');
-		}
-
-
-		//31.03.2025 добавить все таблицы и процедуры
-		if(Arr::get($_POST, 'addAllTable'))
-		{
-
-			foreach($this->tableList as $key=>$value)
-			{
-				//$parkDB->delTable($value);//удаляю таблицу (вдруг она есть в базе данных)
-				$parkDB->addTable($value);
-			}
-
-
-			foreach($this->procedureList as $key=>$value)
-			{
-				$parkDB->addProcedure($value);
-			}
-			$this->redirect('/checkdb');
-		}
-
-		if(Arr::get($_POST, 'addTable'))
-		{
-			 $table=Arr::get($_POST, 'addTable'); //получил название таблицы
-
-		 //проверяю, есть ли нужная таблица
-		 //если таблица сущесвует, то завершаю работу.
-		 Log::instance()->add(Log::DEBUG, '166 Добавление  таблицы '.$table);
-		 if($parkDB->checkTableIsPresent($table))
-		 {
-			Log::instance()->add(Log::DEBUG, '169 Таблица '.$table.' уже существует. Завершаю работу.');
-			$this->redirect('/checkdb');
-		 }
-
-		 Log::instance()->add(Log::DEBUG, '173 Таблица '.$table.' не существует. Продолжаю работу.');
-
-		 //если таблица не сущесвует, то запускаю скрипт, который добавит и таблицу и, если необходимо, генератор
-
-
-		if($parkDB->addTable($table))
-		{
-			Log::instance()->add(Log::DEBUG, '190 Таблица '.$table.' Добавлена успешно.');
-		} else {
-			Log::instance()->add(Log::DEBUG, '192 При добавлении таблицы '.$table.' возникла ошибка: '. $parkDB->mess);
-		}
-
-		$this->redirect('/checkdb');
-		}
-
-		//Удаление таблицы.
-		//Таблица может не удалена, если она связана с другими таблицами.
-		if(Arr::get($_POST, 'delTable'))
-		{
-			$table=Arr::get($_POST, 'delTable'); //получил название таблицы
-
-		Log::instance()->add(Log::DEBUG, '244 Удаление  таблицы '.$table);
-
-		 if(!$parkDB->checkTableIsPresent($table))// проверка на наличие удаляемой таблицы
-		 {
-			//если таблицы нет, то завершаю работу.
-			Log::instance()->add(Log::DEBUG, '228 Таблица '.$table.' уже не существует. Завершаю работу по удалению таблицы '.$table);
-			$this->redirect('/checkdb');
-		 }
-
-		 Log::instance()->add(Log::DEBUG, '232 Таблица '.$table.' существует. Продолжаю работу по удалению таблицы '.$table);
-
-		//если таблица есть, то удаляю таблицу
-		if($parkDB->delTable($table))
-		{
-			Log::instance()->add(Log::DEBUG, '237 Таблица '.$table.' удалена успешно.');
-			//проверяю на наличие генератора. Если он есть, то его тоже надо удалить
-
-			if($parkDB->checkGeneratorIsPresent($table))
-			{
-				//есть генератор. Надо удалять.
-				Log::instance()->add(Log::DEBUG, '227 Генератор для таблицы '.$table.' имеется и должен быть удален.');
-				if($parkDB->delGenerator($table))
+				if ( ! $parkDB->delProcedure($procedure))
 				{
-					//если удален успешно, то
-					Log::instance()->add(Log::DEBUG, '230 Генератор для таблицы '.$table.' удален успешно.');
-				} else {
-					Log::instance()->add(Log::DEBUG, '232 Ошибка при удалении генератора для таблицы '.$table);
+					$errors[] = 'Процедура '.$procedure.': '.$parkDB->mess;
 				}
-
-			} else {
-
-				//нет генератора, удалять не надо.
-				Log::instance()->add(Log::DEBUG, '227 Генератор для таблицы '.$table.' нет. Удалять генератор не требуется.');
 			}
-		} else {
-			Log::instance()->add(Log::DEBUG, '239 При удалении таблицы '.$table.' возникла ошибка: '. $parkDB->mess);
-		}
 
-		$this->redirect('/checkdb');
-		}
-
-
-		//31.03.2025 добавление процедур
-		if(Arr::get($_POST, 'addProcedure'))
-		{
-
-			$procedure=Arr::get($_POST, 'addProcedure'); //получил название процедуры
-			if($parkDB->checkProcedureIsPresent($procedure))
+			// Затем таблицы в обратном порядке.
+			foreach (array_reverse($this->tableList) as $table)
 			{
-				//процедура уже есть
-				Log::instance()->add(Log::DEBUG, '257 Процедура  '.$procedure.' уже существует. Завершаю работу по добавлению процедуры.');
-				$this->redirect('/checkdb');
-			} else {
-				Log::instance()->add(Log::DEBUG, '260 Процедура  '.$procedure.' не существует. Продолжаю работу по добавлению процедуры.');
+				if ( ! $parkDB->checkTableIsPresent($table))
+					continue;
 
-
-				if($parkDB->addProcedure($procedure))
+				if ( ! $parkDB->delTable($table))
 				{
-					Log::instance()->add(Log::DEBUG, '265 Процедура  '.$procedure.' добавлена успешно.');
-				} else {
-					Log::instance()->add(Log::DEBUG, '267 При добавлении процедуры '.$procedure.' возникла ошибка: '. $parkDB->mess);
+					$errors[] = 'Таблица '.$table.': '.$parkDB->mess;
 				}
 			}
-			$this->redirect('/checkdb');
 
-		}
-
-		if(Arr::get($_POST, 'delProcedure'))
-		{
-			$parkDB->delProcedure(Arr::get($_POST, 'delProcedure'));
-			$this->redirect('/checkdb');
-		}
-
-
-		//31.03.2025 добавление триггера
-		if(Arr::get($_POST, 'addTrigger'))
-		{
-
-			$name=Arr::get($_POST, 'addTrigger'); //получил название процедуры
-			if($parkDB->checkTriggerIsPresent($name))
+			// Генераторы. Если таблицу удалить не удалось, её генератор не трогаем.
+			foreach ($this->tableList as $table)
 			{
-				//триггер уже есть
-				Log::instance()->add(Log::DEBUG, '257 Триггер   '.$name.' уже существует. Завершаю работу по добавлению триггера.');
-				$this->redirect('/checkdb');
-			} else {
-				Log::instance()->add(Log::DEBUG, '260 Триггер  '.$name.' не существует. Продолжаю работу по добавлению триггера.');
+				if ($parkDB->checkTableIsPresent($table))
+					continue;
 
+				if ( ! $parkDB->checkGeneratorIsPresent($table))
+					continue;
 
-				if($parkDB->addProcedure($name))
+				if ( ! $parkDB->delGenerator($table))
 				{
-					Log::instance()->add(Log::DEBUG, '265 Триггер  '.$name.' добавлена успешно.');
-				} else {
-					Log::instance()->add(Log::DEBUG, '267 При добавлении триггера '.$name.' возникла ошибка: '. $parkDB->mess);
+					$errors[] = 'Генератор GEN_'.$table.'_ID: '.$parkDB->mess;
 				}
 			}
-			$this->redirect('/checkdb');
 
+			if (empty($errors))
+			{
+				$success[] = 'Все объекты модуля удалены.';
+			}
+
+			$this->flash($errors, $success);
+			$this->redirect('checkdb');
 		}
 
-		if(Arr::get($_POST, 'delTrigger'))
+		// Добавить все отсутствующие таблицы, процедуры и триггеры.
+		if (Arr::get($_POST, 'addAllTable'))
 		{
-			//echo Debug::vars('344', $_POST);exit;
-			$parkDB->delTrigger(Arr::get($_POST, 'delTrigger'));
-			$this->redirect('/checkdb');
+			$errors = array();
+			$success = array();
+
+			foreach ($this->tableList as $table)
+			{
+				if ($parkDB->checkTableIsPresent($table))
+					continue;
+
+				if ( ! $parkDB->hasScript($table))
+				{
+					$errors[] = 'Для таблицы '.$table.' нет SQL-скрипта.';
+					continue;
+				}
+
+				if ($parkDB->addTable($table))
+				{
+					$success[] = 'Таблица '.$table.' создана.';
+				}
+				else
+				{
+					$errors[] = 'Таблица '.$table.': '.$parkDB->mess;
+				}
+			}
+
+			foreach ($this->procedureList as $procedure)
+			{
+				if ($parkDB->checkProcedureIsPresent($procedure))
+					continue;
+
+				if ( ! $parkDB->hasScript($procedure))
+				{
+					$errors[] = 'Для процедуры '.$procedure.' нет SQL-скрипта.';
+					continue;
+				}
+
+				if ($parkDB->addProcedure($procedure))
+				{
+					$success[] = 'Процедура '.$procedure.' создана.';
+				}
+				else
+				{
+					$errors[] = 'Процедура '.$procedure.': '.$parkDB->mess;
+				}
+			}
+
+			foreach ($this->triggerList as $trigger)
+			{
+				if ($parkDB->checkTriggerIsPresent($trigger))
+					continue;
+
+				if ( ! $parkDB->hasScript($trigger))
+				{
+					$errors[] = 'Для триггера '.$trigger.' нет SQL-скрипта.';
+					continue;
+				}
+
+				if ($parkDB->addTrigger($trigger))
+				{
+					$success[] = 'Триггер '.$trigger.' создан.';
+				}
+				else
+				{
+					$errors[] = 'Триггер '.$trigger.': '.$parkDB->mess;
+				}
+			}
+
+			$this->flash($errors, $success);
+			$this->redirect('checkdb');
 		}
 
-
-		//07.04.2025 работа с данными в таблице
-		if(Arr::get($_POST, 'addData'))
+		// Добавить одну таблицу.
+		if ($table = Arr::get($_POST, 'addTable'))
 		{
+			$this->validate_table($table);
 
-			$procSql=Arr::get($_POST, 'addProcedure'); //получил название процедуры
-			$parkDB->addData($procSql);
-			$this->redirect('/checkdb');
+			if ($parkDB->checkTableIsPresent($table))
+			{
+				$this->flash(array('Таблица '.$table.' уже существует.'), array());
+				$this->redirect('checkdb');
+			}
 
+			if ( ! $parkDB->hasScript($table))
+			{
+				$this->flash(array('Для таблицы '.$table.' нет SQL-скрипта.'), array());
+				$this->redirect('checkdb');
+			}
+
+			if ($parkDB->addTable($table))
+			{
+				$this->flash(array(), array('Таблица '.$table.' создана.'));
+			}
+			else
+			{
+				$this->flash(array('Таблица '.$table.': '.$parkDB->mess), array());
+			}
+
+			$this->redirect('checkdb');
 		}
 
-
-
-		if(Arr::get($_POST, 'delTableData'))
+		// Удалить одну таблицу.
+		if ($table = Arr::get($_POST, 'delTable'))
 		{
-		//echo Debug::vars('235', $_POST);exit;
-			$parkDB->delTableData(Arr::get($_POST, 'delTableData'));
-			$this->redirect('/checkdb');
+			$this->validate_table($table);
+
+			if ( ! $parkDB->checkTableIsPresent($table))
+			{
+				$this->flash(array('Таблица '.$table.' не существует.'), array());
+				$this->redirect('checkdb');
+			}
+
+			if ( $parkDB->delTable($table))
+			{
+				$messages = array();
+				$errors = array();
+
+				if ($parkDB->checkGeneratorIsPresent($table))
+				{
+					if ( ! $parkDB->delGenerator($table))
+					{
+						$errors[] = 'Генератор GEN_'.$table.'_ID: '.$parkDB->mess;
+					}
+				}
+
+				if (empty($errors))
+				{
+					$messages[] = 'Таблица '.$table.' удалена.';
+				}
+
+				$this->flash($errors, $messages);
+			}
+			else
+			{
+				$this->flash(array('Таблица '.$table.': '.$parkDB->mess), array());
+			}
+
+			$this->redirect('checkdb');
 		}
 
-		/*9.04.2025 добавить данные в указанную таблицу
-		* будеть произведен поиск файла с именем таблицы в папке data
-		*/
-		if(Arr::get($_POST, 'addTableData'))
+		// Добавить одну процедуру.
+		if ($procedure = Arr::get($_POST, 'addProcedure'))
 		{
-			//echo Debug::vars('245', $_POST);exit;
-			$parkDB->addTableData(Arr::get($_POST, 'addTableData'));
-			$this->redirect('/checkdb');
+			$this->validate_procedure($procedure);
+
+			if ($parkDB->checkProcedureIsPresent($procedure))
+			{
+				$this->flash(array('Процедура '.$procedure.' уже существует.'), array());
+				$this->redirect('checkdb');
+			}
+
+			if ( ! $parkDB->hasScript($procedure))
+			{
+				$this->flash(array('Для процедуры '.$procedure.' нет SQL-скрипта.'), array());
+				$this->redirect('checkdb');
+			}
+
+			if ($parkDB->addProcedure($procedure))
+			{
+				$this->flash(array(), array('Процедура '.$procedure.' создана.'));
+			}
+			else
+			{
+				$this->flash(array('Процедура '.$procedure.': '.$parkDB->mess), array());
+			}
+
+			$this->redirect('checkdb');
 		}
 
+		// Удалить одну процедуру.
+		if ($procedure = Arr::get($_POST, 'delProcedure'))
+		{
+			$this->validate_procedure($procedure);
+
+			if ( ! $parkDB->checkProcedureIsPresent($procedure))
+			{
+				$this->flash(array('Процедура '.$procedure.' не существует.'), array());
+				$this->redirect('checkdb');
+			}
+
+			if ($parkDB->delProcedure($procedure))
+			{
+				$this->flash(array(), array('Процедура '.$procedure.' удалена.'));
+			}
+			else
+			{
+				$this->flash(array('Процедура '.$procedure.': '.$parkDB->mess), array());
+			}
+
+			$this->redirect('checkdb');
+		}
+
+		// Добавить один триггер.
+		if ($trigger = Arr::get($_POST, 'addTrigger'))
+		{
+			$this->validate_trigger($trigger);
+
+			if ($parkDB->checkTriggerIsPresent($trigger))
+			{
+				$this->flash(array('Триггер '.$trigger.' уже существует.'), array());
+				$this->redirect('checkdb');
+			}
+
+			if ( ! $parkDB->hasScript($trigger))
+			{
+				$this->flash(array('Для триггера '.$trigger.' нет SQL-скрипта.'), array());
+				$this->redirect('checkdb');
+			}
+
+			if ($parkDB->addTrigger($trigger))
+			{
+				$this->flash(array(), array('Триггер '.$trigger.' создан.'));
+			}
+			else
+			{
+				$this->flash(array('Триггер '.$trigger.': '.$parkDB->mess), array());
+			}
+
+			$this->redirect('checkdb');
+		}
+
+		// Удалить один триггер.
+		if ($trigger = Arr::get($_POST, 'delTrigger'))
+		{
+			$this->validate_trigger($trigger);
+
+			if ( ! $parkDB->checkTriggerIsPresent($trigger))
+			{
+				$this->flash(array('Триггер '.$trigger.' не существует.'), array());
+				$this->redirect('checkdb');
+			}
+
+			if ($parkDB->delTrigger($trigger))
+			{
+				$this->flash(array(), array('Триггер '.$trigger.' удалён.'));
+			}
+			else
+			{
+				$this->flash(array('Триггер '.$trigger.': '.$parkDB->mess), array());
+			}
+
+			$this->redirect('checkdb');
+		}
+
+		// Удалить данные таблицы.
+		if ($table = Arr::get($_POST, 'delTableData'))
+		{
+			$this->validate_data_table($table);
+
+			if ( ! $parkDB->checkTableIsPresent($table))
+			{
+				$this->flash(array('Таблица '.$table.' не существует.'), array());
+				$this->redirect('checkdb');
+			}
+
+			if ($parkDB->delTableData($table))
+			{
+				$this->flash(array(), array('Данные таблицы '.$table.' удалены.'));
+			}
+			else
+			{
+				$this->flash(array('Таблица '.$table.': '.$parkDB->mess), array());
+			}
+
+			$this->redirect('checkdb');
+		}
+
+		// Загрузить данные таблицы.
+		if ($table = Arr::get($_POST, 'addTableData'))
+		{
+			$this->validate_data_table($table);
+
+			if ( ! $parkDB->checkTableIsPresent($table))
+			{
+				$this->flash(array('Таблица '.$table.' не существует.'), array());
+				$this->redirect('checkdb');
+			}
+
+			if ( ! $parkDB->hasScript($table, TRUE))
+			{
+				$this->flash(array('Для таблицы '.$table.' нет скрипта данных.'), array());
+				$this->redirect('checkdb');
+			}
+
+			if ($parkDB->addTableData($table))
+			{
+				$this->flash(array(), array('Данные таблицы '.$table.' загружены.'));
+			}
+			else
+			{
+				$this->flash(array('Таблица '.$table.': '.$parkDB->mess), array());
+			}
+
+			$this->redirect('checkdb');
+		}
+
+		$this->redirect('checkdb');
 	}
 
+	/**
+	 * Проверить имя таблицы по белому списку.
+	 *
+	 * @param string $table
+	 */
+	protected function validate_table($table)
+	{
+		$table = (string) $table;
 
+		if ( ! in_array($table, $this->tableList, TRUE))
+		{
+			$this->flash(array('Недопустимое имя таблицы.'), array());
+			$this->redirect('checkdb');
+		}
+	}
+
+	/**
+	 * Проверить имя процедуры по белому списку.
+	 *
+	 * @param string $procedure
+	 */
+	protected function validate_procedure($procedure)
+	{
+		$procedure = (string) $procedure;
+
+		if ( ! in_array($procedure, $this->procedureList, TRUE))
+		{
+			$this->flash(array('Недопустимое имя процедуры.'), array());
+			$this->redirect('checkdb');
+		}
+	}
+
+	/**
+	 * Проверить имя триггера по белому списку.
+	 *
+	 * @param string $trigger
+	 */
+	protected function validate_trigger($trigger)
+	{
+		$trigger = (string) $trigger;
+
+		if ( ! in_array($trigger, $this->triggerList, TRUE))
+		{
+			$this->flash(array('Недопустимое имя триггера.'), array());
+			$this->redirect('checkdb');
+		}
+	}
+
+	/**
+	 * Проверить, что таблица входит в список таблиц с данными.
+	 *
+	 * @param string $table
+	 */
+	protected function validate_data_table($table)
+	{
+		$table = (string) $table;
+
+		if ( ! in_array($table, $this->dataList, TRUE))
+		{
+			$this->flash(array('Для этой таблицы загрузка/очистка данных не предусмотрена.'), array());
+			$this->redirect('checkdb');
+		}
+	}
 }

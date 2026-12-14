@@ -1,55 +1,21 @@
 <?php defined('SYSPATH') or die('No direct script access.');
 
 /**
-* @package    ParkResident/Setup
- * @category   Base
+ * Точка входа в модуль настройки.
+ *
+ * Основные страницы — Checkdb и Wizard. Контроллер оставлен для совместимости
+ * со старыми ссылками.
+ *
+ * @package    ParkResident/Setup
+ * @category   Controller
  * @author     Artonit
  * @copyright  (c) 2025 Artonit Team
- * @license    http://artonit/ru 
- 
+ * @license    http://artonit/ru
  */
- 
+class Controller_Setup extends Controller_SetupBase {
 
-/** 3.05.2025 
-* Setup - контроллер для автоматизации настройки парковочной системы
-* @package    ParkResident/controller
- * @category   Base
- * @author     Artonit
- * @copyright  (c) 2025 Artonit Team
- * @license    http://artonit/ru 
- 
- */
- 
-
-
-
-class Controller_Setup extends Controller_Template { // класс описывает въезды и вызды (ворота) для парковочных площадок
-	
-	
-	public $template = 'template';
-	
-	
-	public function before()
+	public function action_index()
 	{
-			
-			parent::before();
-			$session = Session::instance();
-	
-	}
-	
-	
-	
-	/**3.05.2025 Добавление категорий доступа в СКУД.
-	* каждая парковочная площадка добавляется в СКУД как категорию доступа с таким же названием. 
-	*/
-	public function action_addAccessname()
-	{
-		
-		echo Debug::vars('65', $_POST);exit;
 		$this->redirect('checkdb');
-		
 	}
-	
-	
-	
-} 
+}

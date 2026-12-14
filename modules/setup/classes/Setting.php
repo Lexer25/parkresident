@@ -1,231 +1,195 @@
 <?php
 
 /**
-
-* @package    ParkResident/Garage
+ * @package    ParkResident/Garage
  * @category   Base
  * @author     Artonit
  * @copyright  (c) 2025 Artonit Team
- * @license    http://artonit/ru 
- 
+ * @license    http://artonit/ru
  */
 
-/* Setting 
-Класс для работы с таблицей HL_Setting
+/**
+ * Работа с таблицей HL_SETTING.
+ */
+class Setting {
 
-*/
-
-class Setting
-{
-   private $ver='1.0';
-	
-	
-	
-	 public function __construct()
-    {
-      
-	}
-	
-	
-	/*
-	*30.08.2023
-	*Получить массив имен параметров hl_setting
-	**/
+	/**
+	 * Получить список имён параметров.
+	 *
+	 * @return array
+	 */
 	public function getNameList()
 	{
-		$sql='select * from hl_setting';
-		echo Debug::vars('72');exit;
-		$res=array();
+		$sql = 'select * from hl_setting';
+
 		try
 		{
-			$res = DB::query(Database::SELECT, $sql)
-			->execute(Database::instance('fb'))
-			->as_array();
-			
-			
-		} catch (Exception $e) {
-			////echo Debug::vars('30', $sql, $e->getMessage()); exit;
-			Log::instance()->add(Log::DEBUG, 'Line 52 '. $e->getMessage());
-		
+			return DB::query(Database::SELECT, $sql)
+				->execute(Database::instance('fb'))
+				->as_array();
 		}
-		echo Debug::vars('86', $res);exit;
-		return $res;
-	}
-	
-	/*
-	*30.08.2023
-	*получить данные из таблицы hl_setting
-	*@input $name - имя переменной, которое надо получить.
-	*@input $default - значение по умолчанию, передается в ответ если значение для $name не найдено
-	*/
-	public static function get($name, $default=null)
-	{
-		$sql='select coalesce(hls.value_str, hls.value_int) from hl_setting hls
-			where hls.name=\''.$name.'\'';
-		//echo Debug::vars('99', $sql);//exit;
-		$res=array();
-		try
+		catch (Exception $e)
 		{
-			$query = DB::query(Database::SELECT, $sql)
-			->execute(Database::instance('fb'))
-			->get('COALESCE');
-			if(is_null($query)){
-				$res=$default;
-			} else {
-				$res=$query;
-			}
-						
-		} catch (Exception $e) {
-			////echo Debug::vars('30', $sql, $e->getMessage()); exit;
-			Log::instance()->add(Log::DEBUG, 'Line 52 '. $e->getMessage());
-			$res=$default;
+			Log::instance()->add(Log::ERROR, 'Не удалось получить список параметров: '.$e->getMessage());
+			return array();
 		}
-		//echo Debug::vars('80', $res);exit;
-		return $res;
 	}
-	
-	
-	
-	/*
-	17.07.2025
-	Добавление данных
-	*/
-	
-	public function add()
-	{
-		//echo Debug::vars('36', $this->name, $this->standalone);
-		 $sql=__('INSERT INTO TABLE (NAME, standalone)
-			VALUES (\':NAME\', :standalone)', 
-		array(
-			':NAME'=>$this->name,
-			':standalone'=>$this->standalone,
-			));
-	//echo Debug::vars('45', $sql); exit;
-		try
-			{
-				$query = DB::query(Database::INSERT, iconv('UTF-8', 'CP1251',$sql))
-				->execute(Database::instance('fb'));
-				$this->result=$this->result_ok;
-				$this->edesc='OK';
-			} catch (Exception $e) {
-				Log::instance()->add(Log::DEBUG, 'Line 83 '. $e->getMessage());
-				$this->result=$this->result_err;
-				$this->edesc=$e->getMessage();				
-			}
-	}
-	
+
 	/**
-	17.07.2025
-		Добавлени или обновление данных в таблице БД
-		$input $name - название (имя) ключа
-		$input $value - значение ключа
-		$input $type - тип значения ключа: 'int' - integer, 'str' - string
-	*/
+	 * Получить значение параметра.
+	 *
+	 * @param string $name
+	 * @param mixed $default
+	 * @return mixed
+	 */
+	public static function get($name, $default = NULL)
+	{
+		$sql = 'select coalesce(hls.value_str, hls.value_int) as SETTING_VALUE
+				from hl_setting hls
+				where hls.name = '.self::_quote(self::_encode((string) $name));
+
+		try
+		{
+			$value = DB::query(Database::SELECT, $sql)
+				->execute(Database::instance('fb'))
+				->get('SETTING_VALUE');
+
+			return ($value === NULL) ? $default : $value;
+		}
+		catch (Exception $e)
+		{
+			Log::instance()->add(Log::ERROR, 'Не удалось получить параметр '.$name.': '.$e->getMessage());
+			return $default;
+		}
+	}
+
+	/**
+	 * Добавить или обновить параметр.
+	 *
+	 * @param string $name
+	 * @param mixed $value
+	 * @param string $type int|str
+	 * @return boolean
+	 */
 	public function update($name, $value, $type)
 	{
-		//проверка: есть ли такой ключ в таблице?
-		//если ключа нет, то добавляю его.
-		//если ключ есть, то обновляю его.
-		
-		$sql='select count(*) from hl_setting hls
-			where hls.name=\''.$name.'\'';
+		$name = trim((string) $name);
 
-		$ccount=DB::query(Database::SELECT, iconv('UTF-8', 'CP1251',$sql))
+		if ( ! preg_match('/^[A-Za-z][A-Za-z0-9_]*$/', $name))
+		{
+			self::_flash('e_mess', 'Недопустимое имя параметра.');
+			return FALSE;
+		}
+
+		if ( ! in_array($type, array('int', 'str'), TRUE))
+		{
+			self::_flash('e_mess', 'Недопустимый тип параметра.');
+			return FALSE;
+		}
+
+		if ($type === 'int')
+		{
+			if ($value === NULL OR $value === '')
+			{
+				$value = 0;
+			}
+
+			if ( ! preg_match('/^-?\d+$/', (string) $value))
+			{
+				self::_flash('e_mess', 'Значение должно быть целым числом.');
+				return FALSE;
+			}
+
+			$value = (int) $value;
+		}
+		else
+		{
+			$value = self::_encode((string) $value);
+		}
+
+		$name_db = self::_encode($name);
+
+		try
+		{
+			$count = DB::query(
+				Database::SELECT,
+				'select count(*) from hl_setting hls where hls.name = '.self::_quote($name_db)
+			)
 				->execute(Database::instance('fb'))
 				->get('COUNT');
-		
-		if($ccount>0)
-				
-				{//ключ есть в базе данных. надо просто обновить.
-			//	echo Debug::vars('135');exit;
-					switch($type){
-						case 'int':
-						$sql=__('update hl_setting hls
-									set hls.value_int=:value 
-									where hls.name=\':NAME\'', array(
-									':NAME'=>$name,
-									':value'=>$value
-								)); 
-						break;
-						case 'str':
-						$sql=__('update hl_setting hls
-									set hls.value_str=\':value\' 
-									where hls.name=\':NAME\'', array(
-									':NAME'=>$name,
-									':value'=>$value
-								)); 
-						break;
-					}
-					//echo Debug::vars('159', $sql);exit;
-						try
-							{
-								$query = DB::query(Database::UPDATE, iconv('UTF-8', 'CP1251',$sql))
-								->execute(Database::instance('fb'));
-								Session::instance()->set('ok_mess', array('desc'=>'Данные обновлены успешно'));
-							} catch (Exception $e) {
-								Log::instance()->add(Log::DEBUG, 'Line 83 '. $e->getMessage());
-								Session::instance()->set('e_mess', array('desc'=>$e->getMessage()));
-							}
-							
-						
-					
-				} else {
-					//если ключа нет, то добавляю его.
-			//		echo Debug::vars('165');exit;
-					switch($type){
-						case 'int':
-							 $sql=__('INSERT INTO hl_setting (NAME, VALUE_INT)
-								VALUES (\':NAME\', :value)', array(
-									':NAME'=>$name,
-									':value'=>$value
-								)); 
-						break;
-						case 'str':
-						 $sql=__('INSERT INTO hl_setting (NAME, VALUE_str)
-								VALUES (\':NAME\', \':value\')', array(
-									':NAME'=>$name,
-									':value'=>$value
-								)); 
-						break;
-					}
-					//echo Debug::vars('208', $sql);exit;
-						try
-							{
-								$query = DB::query(Database::INSERT, iconv('UTF-8', 'CP1251',$sql))
-								->execute(Database::instance('fb'));
-							} catch (Exception $e) {
-								Log::instance()->add(Log::DEBUG, 'Line 83 '. $e->getMessage());
-							}
-				}
-	}
-	
-	
-	/*
-	26.08.2023
-	Удаление данных для указанного id
-	*/
-	public function delete()
-	{
-		//echo Debug::vars('36', $this->name, $this->standalone);
-		
-		$sql='delete from ...';
-		Log::instance()->add(Log::DEBUG, 'Line 72 '. $sql);
-		//echo Debug::vars('65', $sql); exit;
-		try
+
+			if ($count > 0)
 			{
-			$query = DB::query(Database::DELETE, iconv('UTF-8', 'CP1251',$sql))
-			->execute(Database::instance('fb'));
-			
-			$this->result=$this->result_ok;
-			$this->edesc=$this->id;
-			
-			} catch (Exception $e) {
-				Log::instance()->add(Log::DEBUG, 'Line 139 '. $e->getMessage());
-				$this->result=$this->result_err;
-				$this->edesc=$e->getMessage();				
+				if ($type === 'int')
+				{
+					$sql = 'update hl_setting set value_int = '.(int) $value.', value_str = NULL where name = '.self::_quote($name_db);
+				}
+				else
+				{
+					$sql = 'update hl_setting set value_str = '.self::_quote($value).', value_int = NULL where name = '.self::_quote($name_db);
+				}
+
+				DB::query(Database::UPDATE, $sql)
+					->execute(Database::instance('fb'));
 			}
+			else
+			{
+				if ($type === 'int')
+				{
+					$sql = 'insert into hl_setting (name, value_int) values ('.self::_quote($name_db).', '.(int) $value.')';
+				}
+				else
+				{
+					$sql = 'insert into hl_setting (name, value_str) values ('.self::_quote($name_db).', '.self::_quote($value).')';
+				}
+
+				DB::query(Database::INSERT, $sql)
+					->execute(Database::instance('fb'));
+			}
+
+			self::_flash('ok_mess', 'Параметр сохранён.');
+			return TRUE;
+		}
+		catch (Exception $e)
+		{
+			self::_flash('e_mess', 'Ошибка сохранения параметра: '.$e->getMessage());
+			Log::instance()->add(Log::ERROR, 'Ошибка сохранения параметра '.$name.': '.$e->getMessage());
+			return FALSE;
+		}
 	}
-	
-	
-   
+
+	/**
+	 * Записать HTML-безопасное сообщение в сессию.
+	 *
+	 * @param string $type
+	 * @param string $message
+	 */
+	protected static function _flash($type, $message)
+	{
+		Session::instance()->set($type, array(HTML::chars($message)));
+	}
+
+	/**
+	 * Экранировать строку для Firebird SQL (UTF-8 строка не перекодируется).
+	 *
+	 * @param string $value
+	 * @return string
+	 */
+	protected static function _quote($value)
+	{
+		return "'".str_replace("'", "''", (string) $value)."'";
+	}
+
+	/**
+	 * Перекодировать строку для БД (WIN1251).
+	 *
+	 * @param string $value
+	 * @return string
+	 */
+	protected static function _encode($value)
+	{
+		$encoded = iconv('UTF-8', 'windows-1251//TRANSLIT//IGNORE', (string) $value);
+
+		return ($encoded === FALSE) ? (string) $value : $encoded;
+	}
 }

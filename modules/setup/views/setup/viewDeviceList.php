@@ -23,20 +23,17 @@
                     foreach ($devices as $device) {
                         echo '<tr>';
                         echo '<td>' . ++$i . '</td>';
-                        echo '<td>' . htmlspecialchars($device['ID_DEV']) . '</td>';
-                        echo '<td>' . htmlspecialchars($device['ID_SERVER']) . '</td>';
-                        echo '<td>' . htmlspecialchars(isset($device['NETADDR']) ? iconv('windows-1251', 'UTF-8', $device['NETADDR']) : '') . '</td>';
-                        echo '<td>' . htmlspecialchars(isset($device['NAME']) ? iconv('windows-1251', 'UTF-8', $device['NAME']) : '') . '</td>';
+                        echo '<td>' . HTML::chars($device['ID_DEV']) . '</td>';
+                        echo '<td>' . HTML::chars($device['ID_SERVER']) . '</td>';
+                        echo '<td>' . HTML::chars(isset($device['NETADDR']) ? iconv('windows-1251', 'UTF-8', $device['NETADDR']) : '') . '</td>';
+                        echo '<td>' . HTML::chars(isset($device['NAME']) ? iconv('windows-1251', 'UTF-8', $device['NAME']) : '') . '</td>';
                         echo '<td>' . (isset($device['ACTIVE']) && $device['ACTIVE'] ? 'Да' : 'Нет') . '</td>';
+                        echo '<td>' . HTML::anchor('wizard/editDevice/' . $device['ID_DEV'], 'Редактировать устройство') . '</td>';
                         echo '<td>';
-                        echo Form::open('wizard/editDevice/' . (isset($device['ID_DEV']) ? $device['ID_DEV'] : ''));
-                        echo Form::button('editDevice', 'Редактировать устройство', array('value' => (isset($device['ID_DEV']) ? $device['ID_DEV'] : '')));
-                        echo Form::close();
-                        echo '</td>';
-                        echo '<td>';
-                        echo Form::open('wizard/deleteDevice/' . (isset($device['ID_DEV']) ? $device['ID_DEV'] : ''));
+                        echo Form::open('wizard/deleteDevice/' . $device['ID_DEV']);
+                        echo Form::hidden('csrf', Security::token());
                         echo Form::button('deleteDevice', 'Удалить устройство', array(
-                            'value' => (isset($device['ID_DEV']) ? $device['ID_DEV'] : ''),
+                            'value' => $device['ID_DEV'],
                             'onclick' => 'return confirm(\'Вы уверены, что хотите удалить устройство?\')'
                         ));
                         echo Form::close();
@@ -47,9 +44,7 @@
                     </tbody>
                 </table>
                 <?php
-                echo Form::open('wizard/addDevice');
-                echo Form::button('addDevice', 'Добавить устройство', array('value' => 'add'));
-                echo Form::close();
+                echo HTML::anchor('wizard/addDevice', 'Добавить устройство');
                 ?>
             </div>
         </div>

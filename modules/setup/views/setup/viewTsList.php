@@ -24,19 +24,16 @@
                     foreach ($servers as $server) {
                         echo '<tr>';
                         echo '<td>'.++$i.'</td>';
-                        echo '<td>'.htmlspecialchars($server['ID_SERVER']).'</td>';
-                        echo '<td>'.htmlspecialchars($server['ID_DB']).'</td>';
-                        echo '<td>'.htmlspecialchars(iconv('windows-1251', 'UTF-8', $server['NAME'])).'</td>';
-                        echo '<td>'.htmlspecialchars(long2ip($server['IP'])).'</td>';
-                        echo '<td>'.htmlspecialchars($server['PORT']).'</td>';
+                        echo '<td>'.HTML::chars($server['ID_SERVER']).'</td>';
+                        echo '<td>'.HTML::chars($server['ID_DB']).'</td>';
+                        echo '<td>'.HTML::chars(iconv('windows-1251', 'UTF-8', $server['NAME'])).'</td>';
+                        echo '<td>'.HTML::chars(long2ip($server['IP'])).'</td>';
+                        echo '<td>'.HTML::chars($server['PORT']).'</td>';
                         echo '<td>'.($server['ACTIVE'] ? 'Да' : 'Нет').'</td>';
+                        echo '<td>'.HTML::anchor('wizard/editServer/'.$server['ID_SERVER'], 'Редактировать сервер').'</td>';
                         echo '<td>';
-                        echo Form::open('wizard/editServer/' . $server['ID_SERVER']);
-                        echo Form::button('editServer', 'Редактировать сервер', array('value' => $server['ID_SERVER']));
-                        echo Form::close();
-                        echo '</td>';
-                        echo '<td>';
-                        echo Form::open('wizard/deleteServer/' . $server['ID_SERVER']);
+                        echo Form::open('wizard/deleteServer/'.$server['ID_SERVER']);
+                        echo Form::hidden('csrf', Security::token());
                         echo Form::button('deleteServer', 'Удалить сервер', array(
                             'value' => $server['ID_SERVER'],
                             'onclick' => 'return confirm(\'Вы уверены, что хотите удалить сервер?\')'
@@ -49,9 +46,7 @@
                     </tbody>
                 </table>
                 <?php
-                echo Form::open('wizard/addServer');
-                echo Form::button('addServer', 'Добавить сервер', array('value' => 'add'));
-                echo Form::close();
+                echo HTML::anchor('wizard/addServer', 'Добавить сервер');
                 ?>
             </div>
         </div>

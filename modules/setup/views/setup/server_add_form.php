@@ -5,6 +5,7 @@
     </div>
     <div class="panel-body">
         <?php echo Form::open('wizard/saveServer'); ?>
+        <?php echo Form::hidden('csrf', Security::token()); ?>
         <?php if (isset($server)) { echo Form::hidden('id_server', $server['ID_SERVER']); } ?>
         <div class="form-group">
             <?php echo Form::label('name', __('Имя сервера')); ?>
