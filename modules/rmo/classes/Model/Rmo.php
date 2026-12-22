@@ -10,6 +10,7 @@
 
 class Model_Rmo extends Model {
 	
+	private $requestPort=8080;
 	private $requestPort=80;
 
 	// Имя параметра в таблице hl_setting, в котором хранится порядок вывода ворот
@@ -116,10 +117,18 @@ class Model_Rmo extends Model {
 	//Отправк POST запроса. Данные должны быть в формате json
 	public function sendRequestPostJson($data, $url)
 	{
-			 Log::instance()->add(Log::NOTICE, '153 отправлен тестовый запрос на адрес http://localhost:'.$this->requestPort.'/cvs/'. $url);
+			$cvs_protocol = Setting::get('cvs_protocol', 'http');
+			$cvs_ip = Setting::get('cvs_ip', 'localhost');
+			$cvs_port = Setting::get('cvs_port', $this->requestPort);
+			$cvs_url = Setting::get('cvs_url', '/cvs');
+
+			$cvs_path = rtrim('/'.trim((string) $cvs_url, '/'), '/');
+			$request_url = $cvs_protocol.'://'.$cvs_ip.':'.$cvs_port.$cvs_path.'/'.ltrim((string) $url, '/');
+
+			 Log::instance()->add(Log::NOTICE, '153 отправлен тестовый запрос на адрес '.$request_url);
 			 //Log::instance()->add(Log::NOTICE, '154 '.Debug::vars($data));
 			
-			$request = Request::factory('http://localhost:'.$this->requestPort.'/cvs/'. $url)
+			$request = Request::factory($request_url)
 					
 					->method(Request::POST)
 					

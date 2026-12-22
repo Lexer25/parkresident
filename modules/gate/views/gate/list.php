@@ -413,6 +413,8 @@ echo Form::open('gate/control');
 					
 		</div>
 	</div>
+			</div>
+		</div>
 			
 
 			
@@ -425,6 +427,10 @@ echo Form::open('gate/control');
 
 
 <?php echo Form::close();?>
+<?php
+echo View::factory('gate/cvs', array(
+	'cvs_settings' => isset($cvs_settings) ? $cvs_settings : Model_Cvs::load(),
+));
+?>
 	
   
-
