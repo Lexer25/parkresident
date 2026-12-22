@@ -11,6 +11,79 @@
 class Model_Rmo extends Model {
 	
 	private $requestPort=80;
+
+	// Имя параметра в таблице hl_setting, в котором хранится порядок вывода ворот
+	const SETTING_ORDER_GATE = 'order_gate';
+
+	/**
+	 * Получить сохранённый в hl_setting порядок вывода ворот.
+	 *
+	 * @return array
+	 */
+	public function getOrderGate()
+	{
+		return $this->parseOrderGate(Setting::get(self::SETTING_ORDER_GATE, ''));
+	}
+
+	/**
+	 * Сохранить порядок вывода ворот в hl_setting (параметр order_gate).
+	 *
+	 * @param array|string $order
+	 * @return boolean
+	 */
+	public function saveOrderGate($order)
+	{
+		$order = $this->parseOrderGate($order);
+
+		if (empty($order))
+		{
+			return FALSE;
+		}
+
+		$setting = new Setting();
+
+		return $setting->update(self::SETTING_ORDER_GATE, implode(',', $order), 'str');
+	}
+
+	/**
+	 * Преобразовать строку/массив идентификаторов ворот в массив целых чисел.
+	 *
+	 * @param array|string $value
+	 * @return array
+	 */
+	protected function parseOrderGate($value)
+	{
+		if (is_array($value))
+		{
+			$values = $value;
+		}
+		else
+		{
+			$values = explode(',', (string) $value);
+		}
+
+		$order = array();
+
+		foreach ($values as $item)
+		{
+			$item = trim((string) $item);
+
+			if ($item === '' OR ! preg_match('/^\d+$/', $item))
+			{
+				continue;
+			}
+
+			$gateId = (int) $item;
+
+			if ($gateId > 0 AND ! in_array($gateId, $order, TRUE))
+			{
+				$order[] = $gateId;
+			}
+		}
+
+		return $order;
+	}
+
 	//Команда на открывание ворот. Отправляется в другую систему 
 	public function sendOpen($id_gate)
 	{

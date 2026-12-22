@@ -65,12 +65,20 @@ class Controller_Rmo extends Controller_Template { // класс описыва�
 			
 		}
 	//блок управления воротами		
-			if(isset(Kohana::$config->load('rmo')->order_gate))
+			//Порядок вывода ворот хранится в таблице hl_setting (параметр order_gate).
+			$order_gate=Model::factory('Rmo')->getOrderGate();
+
+			//Если параметр ещё не сохранён в БД, используем значение из конфигурации
+			//(для совместимости с существующими установками), либо все ворота.
+			if(empty($order_gate))
 			{
-				$order_gate=Kohana::$config->load('rmo/rmo')->order_gate;//порядок вывода ворот на экран
-			} else {
-				$temp=Model::factory('rmo/rmo')->getListGate();//я сделал свой запрос номеров ворот... так спокойнее и надежнее
-				$order_gate=array_column($temp, 'ID');//вывожу все id_gate
+				if(isset(Kohana::$config->load('rmo')->order_gate))
+				{
+					$order_gate=Kohana::$config->load('rmo/rmo')->order_gate;//порядок вывода ворот на экран
+				} else {
+					$temp=Model::factory('Rmo')->getListGate();//я сделал свой запрос номеров ворот... так спокойнее и надежнее
+					$order_gate=array_column($temp, 'ID');//вывожу все id_gate
+				}
 			}
 			
 			$rmoGateControl3=View::factory('rmo/block/rmoGateControl3',//блок управления воротами.
@@ -654,36 +662,9 @@ public function action_saveGateOrder()
             throw new Exception('Некорректный формат данных');
         }
         
-        // Путь к файлу конфигурации
-        //$configFile = MODPATH . 'config/rmo/rmo.php';
-		$configFile = MODPATH . 'rmo/config/rmo/rmo.php';
-        
-        // Читаем существующую конфигурацию
-        if (file_exists($configFile)) {
-            $config = include $configFile;
-            if (!is_array($config)) {
-                $config = array();
-            }
-        } else {
-            $config = array();
-        }
-        
-        // Обновляем порядок ворот
-        $config['order_gate'] = $orderArray;
-        
-        // Сохраняем конфигурацию
-        $content = "<?php defined('SYSPATH') or die('No direct script access.');\n\n";
-        $content .= "return " . var_export($config, true) . ";\n";
-        
-        if (file_put_contents($configFile, $content) === false) {
-            throw new Exception('Не удалось сохранить конфигурацию');
-        }
-        
-        // Вместо очистки кэша Kohana::$config, просто сбрасываем внутренний кэш
-        // Удаляем загруженную конфигурацию из кэша, если она там есть
-        if (method_exists(Kohana::$config, '_load')) {
-            // Для Kohana 3.3 нет прямого метода очистки, поэтому перезагрузим конфиг
-            Kohana::$config = new Config;
+        // Сохраняем порядок ворот в таблицу hl_setting (параметр order_gate)
+        if (!Model::factory('Rmo')->saveOrderGate($orderArray)) {
+            throw new Exception('Не удалось сохранить порядок ворот в настройках');
         }
         
         $response = array(
