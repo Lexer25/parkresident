@@ -1,5 +1,7 @@
 <?php
 	//echo Debug::vars('2#', $_SESSION);
+	$show_setup = Auth::Instance()->logged_in()
+		|| ! Kohana::$config->load('setup')->get('require_auth', TRUE);
 	?>
 <!-- Static navbar -->
  <div class="navbar navbar-default navbar-fixed-top disable">
@@ -26,10 +28,10 @@
 					<li <?php if (Arr::get($_SESSION,'menu_active')=='Rmo/index') echo 'class="active"';?>><?php  echo  HTML::anchor('rmo', __('Рабочее место охраны')); ?></li>
 					<li <?php //if (Arr::get($_SESSION,'menu_active')=='monitor') echo 'class="active"';?>><?php  //echo  HTML::anchor('monitor', __('Монитор')); ?></li>
 					<!--<li <?php if (Arr::get($_SESSION,'menu_active')=='grztest') echo 'class="active"';?>><?php  echo  HTML::anchor('grz/test', __('grztest')); ?></li> -->
-					<li <?php if (Arr::get($_SESSION,'menu_active')=='Checkdb/index') echo 'class="active"';;?>><?php  if(Kohana::$config->load('artonitparking_config')->checkdb) echo  HTML::anchor('checkdb', __('checkDB')); ?></li>
+					<li <?php if (Arr::get($_SESSION,'menu_active')=='Checkdb/index') echo 'class="active"';;?>><?php  if(Kohana::$config->load('artonitparking_config')->checkdb AND $show_setup) echo  HTML::anchor('checkdb', __('checkDB')); ?></li>
 					<li <?php if (Arr::get($_SESSION,'menu_active')=='Rmo/index') echo 'class="active"';;?>><?php // echo  HTML::anchor('emul', __('emul')); ?></li>
 					<li <?php if (Arr::get($_SESSION,'menu_active')=='Emul/grz') echo 'class="active"';?>><?php  //echo  HTML::anchor('emul/grz', __('emul2')); ?></li>
-					<li <?php if (Arr::get($_SESSION,'menu_active')=='Wizard/index') echo 'class="active"';?>><?php  echo  HTML::anchor('wizard', __('Настройки')); ?></li>
+					<li <?php if (Arr::get($_SESSION,'menu_active')=='Wizard/index') echo 'class="active"';?>><?php if ($show_setup) echo  HTML::anchor('wizard', __('Настройки')); ?></li>
 					<li ><?php  echo  HTML::anchor('guide/parkresident', __('Инструкция')); ?></li>
 				</ul>
 		<?php

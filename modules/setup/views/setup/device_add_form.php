@@ -5,6 +5,7 @@
     </div>
     <div class="panel-body">
         <?php echo Form::open('wizard/saveDevice'); ?>
+        <?php echo Form::hidden('csrf', Security::token()); ?>
         <div class="form-group">
             <label><?php echo __('Название'); ?></label>
             <?php echo Form::input('NAME', '', array('class' => 'form-control')); ?>
@@ -24,8 +25,8 @@
             <?php echo Form::select('ACTIVE', array('0' => 'Нет', '1' => 'Да'), '', array('class' => 'form-control')); ?>
         </div>
         <div class="form-group">
-            <label><?php echo __('IP-адрес (ID_CTRL)'); ?></label>
-            <?php echo Form::input('ID_CTRL', '', array('class' => 'form-control', 'placeholder' => 'xxx.xxx.xxx.xxx')); ?>
+            <label><?php echo __('Сетевой адрес'); ?></label>
+            <?php echo Form::input('NETADDR', '', array('class' => 'form-control', 'placeholder' => 'xxx.xxx.xxx.xxx')); ?>
         </div>
         <div class="form-group">
             <?php echo Form::button('saveDevice', 'Сохранить', array('type' => 'submit', 'class' => 'btn btn-primary')); ?>

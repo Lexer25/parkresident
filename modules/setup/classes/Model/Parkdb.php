@@ -1,479 +1,773 @@
 <?php defined('SYSPATH') OR die('No direct access allowed.');
 
 /**
+ * Работа с базой данных СКУД из модуля настройки.
+ *
  * @package    ParkResident/Setup
  * @category   Base
  * @author     Artonit
  * @copyright  (c) 2025 Artonit Team
  * @license    http://artonit/ru
-
  */
-
-
-
 class Model_Parkdb extends Model {
 
-    /*11.04.2025 информация по подключенной базе данных
-    */
+	// Имя подключения к БД
+	public $_connectName = 'fb';
 
-    //путь к базе данных
-    public $_connectName='fb';
-    public $db_path;
-    public $serverIP;
-    public $serverPort;
-    public $mess;
+	// Путь к базе данных
+	public $db_path;
 
-    public function __construct($_connectName='fb')
-    {
+	// Адрес и порт транспортного сервера
+	public $serverIP;
+	public $serverPort;
 
+	// Текст последней ошибки
+	public $mess;
 
-        $this->db_path = iconv('cp866','UTF-8//IGNORE', Arr::get($this->aboutDB($_connectName), 'pathDB'));
-        $this->serverIP = iconv('cp866','UTF-8//IGNORE', Arr::get($this->aboutDB($_connectName), 'Server'));
+	public function __construct($_connectName = 'fb')
+	{
+		$this->_connectName = $_connectName;
 
-        //echo Debug::vars('29', $this->aboutDB()); exit;
-        $this->serverPort=3050;
-        //echo Debug::vars('35', $_connectName, $this); exit;
-    }
+		$about = $this->aboutDB($_connectName);
 
+		$this->db_path = iconv('cp866', 'UTF-8//IGNORE', (string) Arr::get($about, 'pathDB', ''));
+		$this->serverIP = iconv('cp866', 'UTF-8//IGNORE', (string) Arr::get($about, 'Server', ''));
 
-    public function aboutDB($sourcename)
-    {
-        $_fbinfo=Kohana::$config->load('database')->$sourcename;
-        $_connection=Arr::get($_fbinfo, 'connection');
-        $_dsn=Arr::get($_connection, 'dsn');
-        //echo Debug::vars('13', Arr::get(explode(":", $_dsn), 1));
+		if ($this->serverIP === '')
+		{
+			$this->serverIP = 'localhost';
+		}
 
-        //$reg=shell_exec('C:\Windows\system32\reg.exe query "HKEY_LOCAL_MACHINE\SOFTWARE\Wow6432Node\ODBC\ODBC.INI\SDuo" /v "Database"');
-        $reg=shell_exec('C:\Windows\system32\reg.exe query "HKEY_LOCAL_MACHINE\SOFTWARE\Wow6432Node\ODBC\ODBC.INI\\'.Arr::get(explode(":", $_dsn), 1).'" /v "Database"');
-//		echo Debug::vars('43', shell_exec('C:\Windows\system32\reg.exe query "HKEY_LOCAL_MACHINE\SOFTWARE\Wow6432Node\ODBC\ODBC.INI\\'.Arr::get(explode(":", $_dsn), 1)));exit;
-        $_aaa=explode("REG_SZ", $reg);
+		$this->serverPort = 3050;
+	}
 
-        $reg=shell_exec('C:\Windows\system32\reg.exe query "HKEY_LOCAL_MACHINE\SOFTWARE\Wow6432Node\ODBC\ODBC.INI\\'.Arr::get(explode(":", $_dsn), 1).'" /v "Server"');
-        $_ip=explode("REG_SZ", $reg);
+	/**
+	 * Получить путь к БД и адрес сервера из настроек ODBC.
+	 *
+	 * @param string $sourcename
+	 * @return array
+	 */
+	public function aboutDB($sourcename)
+	{
+		$config = Kohana::$config->load('database');
+		$fbinfo = $config->get($sourcename, array());
+		$connection = Arr::get($fbinfo, 'connection', array());
+		$dsn = (string) Arr::get($connection, 'dsn', '');
+		$dsn_name = Arr::get(explode(':', $dsn), 1, '');
 
-//		echo Debug::vars('44', $_aaa, $_ip);exit;
-        return array('connectName'=>$sourcename,
-            'dsn'=>$_dsn,
-            'pathDB'=>trim(Arr::get($_aaa, 1)),
-            'Server'=>trim(Arr::get($_ip, 1))
-        );
+		$registry_key = 'HKEY_LOCAL_MACHINE\SOFTWARE\Wow6432Node\ODBC\ODBC.INI\\'.$dsn_name;
 
-    }
+		$reg_database = shell_exec(
+			'C:\Windows\system32\reg.exe query '.escapeshellarg($registry_key).' /v "Database"'
+		);
+		$database_parts = explode('REG_SZ', (string) $reg_database);
 
-    /*
-    20.03.2025 Проверка наличия указанных таблицы
+		$reg_server = shell_exec(
+			'C:\Windows\system32\reg.exe query '.escapeshellarg($registry_key).' /v "Server"'
+		);
+		$server_parts = explode('REG_SZ', (string) $reg_server);
 
-    */
-    public function checkTableIsPresent($table)
-    {
-        $res=array();
-        $sql='select distinct RDB$RELATION_NAME
+		return array(
+			'connectName' => $sourcename,
+			'dsn'         => $dsn,
+			'pathDB'      => trim(Arr::get($database_parts, 1, '')),
+			'Server'      => trim(Arr::get($server_parts, 1, '')),
+		);
+	}
+
+	/**
+	 * Проверить наличие таблицы.
+	 *
+	 * @param string $table
+	 * @return boolean
+	 */
+	public function checkTableIsPresent($table)
+	{
+		$sql = 'select distinct RDB$RELATION_NAME
 				from RDB$RELATION_FIELDS
-				where RDB$RELATION_NAME=\''.$table.'\'';
-        //echo Debug::vars('12', $sql); exit;
-
-        $query = DB::query(Database::SELECT, $sql)
-            ->execute(Database::instance('fb'))
-            ->as_array();
-        if($query) return true;
-        return false;
-
-    }
-
-
-    /*
-    20.03.2025 Проверка наличия указанных процедур
-
-    */
-    public function checkProcedureIsPresent($name)
-    {
-        $res=array();
-
-        $sql='select distinct * from  RDB$PROCEDURES
-			where RDB$PROCEDURE_name = \''.$name.'\'';
-
-        //echo Debug::vars('12', $sql); exit;
-
-        $query = DB::query(Database::SELECT, $sql)
-            ->execute(Database::instance('fb'))
-            ->as_array();
-        if($query) return true;
-        return false;
-    }
-
-    /*
-    20.03.2025 Проверка наличия указанных процедур
-
-    */
-    public function checkGeneratorIsPresent($name)
-    {
-        $res=array();
-
-        $sql='select distinct * from rdb$GENERATORS
-    where rdb$GENERATOR_name=\'GEN_'.$name.'_ID\'';
-
-        //echo Debug::vars('12', $sql); exit;
-
-        $query = DB::query(Database::SELECT, $sql)
-            ->execute(Database::instance('fb'))
-            ->as_array();
-        if($query) return true;
-        return false;
-    }
-
-
-    /**
-    20.03.2025 Проверка наличия указанных процедур
-
-     */
-    public function checkTriggerIsPresent($name)
-    {
-        $res=array();
-
-        $sql='select distinct * from rdb$triggers
-    where rdb$trigger_name=\''.$name.'\'';
-
-        //echo Debug::vars('123', $sql); exit;
-
-        $query = DB::query(Database::SELECT, $sql)
-            ->execute(Database::instance('fb'))
-            ->as_array();
-        if($query) return true;
-        return false;
-    }
-
-
-
-
-    public function makeQuery($query)
-    {
-        Log::instance()->add(Log::DEBUG, '173 makeQuery выполняется запрос: ' . $query);
-        try {
-            $db = Database::instance('fb');
-            $this->mess = $db->query(NULL, $query); // Выполняем запрос
-            Log::instance()->add(Log::DEBUG, '108 makeQuery выполнен успешно. Результат: ' . print_r($this->mess, true));
-            return true;
-        } catch (Exception $e) {
-            $this->mess = $e->getMessage();
-            Log::instance()->add(Log::ERROR, '113 makeQuery выполнен с ошибкой: ' . $this->mess);
-            return false;
-        }
-    }
-
-    //2.05.2025 единая процедура выполнения exec с анализом ответа.
-    // ответ 0 - команда выполнена успешно.
-    // ответ НЕ 0 - ошибка.
-    public function makeExec($query)
-    {
-        Log::instance()->add(Log::DEBUG, Debug::vars('124 makeExec выполняет запрос  :', $query));
-
-        $retval = null;
-        $output = null;
-        $result=exec(iconv('UTF-8', 'CP1251', $query), $retval, $output);
-
-        if($output==0)
-        {
-            Log::instance()->add(Log::DEBUG, '132 makeExec выполнен успешно. Результат выполнения '. $output);
-            return true;
-        } else {
-            Log::instance()->add(Log::DEBUG, '135 makeExec выполнен с ошибкой. Результат выполнения '. $output);
-            return false;
-        }
-
-    }
-
-    public function aboutTable($tableName)
-    {
-
-        $sql='select Rdb$Description from Rdb$Relations
-			where Rdb$Relation_Name=\''.$tableName.'\'';
-        //	echo Debug::vars('87', $sql);exit;
-        //$this->makeQuery($sql);
-
-        $query = Arr::flatten(DB::query(Database::SELECT, $sql)
-            ->execute(Database::instance('fb'))
-            ->as_array());
-        return $query;
-
-
-    }
-
-    public function delTable($tableName)
-    {
-
-        return $this->makeQuery('DROP TABLE '. $tableName);
-
-    }
-
-
-
-
-    public function delTableData($tableName)
-    {
-        $this->delGenerator($tableName);
-        $this->makeQuery('delete from '. $tableName);
-
-    }
-
-    //Добавление данных в указанную таблицу
-    public function addTableData($name)
-    {
-        //echo Debug::vars('99', $name.'.sql');exit;
-        $ttt='"C:\Program Files (x86)\Firebird\Firebird_1_5_6\bin\isql.exe" "'.$this->serverIP.'/'.$this->serverPort.':'.$this->db_path.'" -user sysdba -pass temp -i "C:\xampp\htdocs\parkresident\modules\setup\config\sql\data\\'.$name.'.sql"';
-		exec(iconv('UTF-8', 'CP1251', $ttt));
-
-    }
-
-
-
-    //31.03.2025 Добавление таблицы сводится к выполнению нескольких sql запросов, взятых из файла конфигурации.
-    public function addTable($tableName)
-    {
-        $retval=null;
-        $output=null;
-        $ttt='"C:\Program Files (x86)\Firebird\Firebird_1_5_6\bin\isql.exe" "'.$this->serverIP.'/'.$this->serverPort.':'.$this->db_path.'  -user sysdba -pass temp -i C:\xampp\htdocs\parkresident\modules\setup\config\sql\\'.$tableName.'.sql';
-
-        Log::instance()->add(Log::DEBUG, Debug::vars('158 выполняю команду добавления таблицы :', iconv('UTF-8', 'CP1251', $ttt)));
-        $result=exec(iconv('UTF-8', 'CP1251', $ttt), $retval, $output);
-        /* echo Debug::vars('181', $result, $output);exit;
-        Log::instance()->add(Log::DEBUG, '159 результат добавления таблицы : '. Debug::vars($result));	*/
-        Log::instance()->add(Log::DEBUG, '159-1 результат добавления таблицы : '. Debug::vars($output));
-        if($output==0) return true;
-        return false;
-        // echo Debug::vars('159 результат добавления таблицы :', exec(iconv('UTF-8', 'CP1251', $ttt)));
-    }
-
-    public function delGenerator($name)
-    {
-
-        return $this->makeQuery('DROP GENERATOR GEN_'. $name.'_ID');
-
-
-
-    }
-
-    public function delProcedure($name)
-    {
-
-        return $this->makeQuery('DROP PROCEDURE '. $name);
-    }
-
-
-    //31.03.2025 ДОбавление процедуры сводится к выполнению скрипта, взятого из файлов.
-    public function addProcedure($name)
-    {
-        $ttt='"C:\Program Files (x86)\Firebird\Firebird_1_5_6\bin\isql.exe" "'.$this->serverIP.'/'.$this->serverPort.':'.$this->db_path.'  -user sysdba -pass temp -i C:\xampp\htdocs\parkresident\modules\setup\config\sql\\'.$name.'.sql';
-
-        Log::instance()->add(Log::DEBUG, Debug::vars('226 выполняю команду добавления процедуры :', $name));
-
-
-        return $this->makeExec($ttt);
-    }
-
-    //31.03.2025 ДОбавление процедуры сводится к выполнению скрипта, взятого из файлов.
-    public function addTrigger($name)
-    {
-        return $this->addProcedure($name);
-    }
-
-    public function delTrigger($name)
-    {
-
-        return $this->makeQuery('DROP TRIGGER '. $name);
-    }
-
-    public function getServers()
-    {
-        $sql = 'SELECT * FROM SERVER';
-        $query = DB::query(Database::SELECT, $sql)
-            ->execute(Database::instance('fb'))
-            ->as_array();
-        return $query;
-    }
-
-    public function getServerById($id_server)
-    {
-        $sql = 'SELECT * FROM SERVER WHERE ID_SERVER = ' . (int)$id_server;
-        Log::instance()->add(Log::DEBUG, 'Сформированный SQL: ' . $sql);
-
-        try {
-            $db = Database::instance('fb');
-            $db->begin();
-            $result = $db->query(Database::SELECT, $sql)->as_array();
-            $db->commit();
-            return !empty($result) ? $result[0] : null;
-        } catch (Exception $e) {
-            if (isset($db)) {
-                $db->rollback();
-            }
-            $this->mess = $e->getMessage();
-            Log::instance()->add(Log::ERROR, 'Ошибка при получении сервера с ID ' . $id_server . ': ' . $this->mess);
-            return null;
-        }
-    }
-
-    public function addServer($data)
-    {
-        $sql = 'INSERT INTO SERVER (ID_DB, NAME, IP, PORT, "ACTIVE") VALUES (' .
-            (int)$data['ID_DB'] . ', ' .
-            '\'' . addslashes($data['NAME']) . '\', ' .
-            (int)$data['IP'] . ', ' .
-            (int)$data['PORT'] . ', ' .
-            (int)$data['ACTIVE'] . ')';
-        Log::instance()->add(Log::DEBUG, 'Сформированный SQL: ' . $sql);
-        return $this->makeQuery($sql);
-    }
-
-    public function updateServer($id, $data)
-    {
-        $sql = 'UPDATE SERVER SET ' .
-            'ID_DB = ' . (int)$data['ID_DB'] . ', ' .
-            'NAME = \'' . addslashes($data['NAME']) . '\', ' .
-            'IP = ' . (int)$data['IP'] . ', ' .
-            'PORT = ' . (int)$data['PORT'] . ', ' .
-            '"ACTIVE" = ' . (int)$data['ACTIVE'] . ' ' .
-            'WHERE ID_SERVER = ' . (int)$id;
-        Log::instance()->add(Log::DEBUG, 'Сформированный SQL: ' . $sql);
-        return $this->makeQuery($sql);
-    }
-
-    public function deleteServer($id_server)
-    {
-        $sql = 'DELETE FROM SERVER WHERE ID_SERVER = ' . (int)$id_server;
-        Log::instance()->add(Log::DEBUG, 'Сформированный SQL: ' . $sql);
-        return $this->makeQuery($sql);
-    }
-
-
-    public function addDevice($data) {
-        $netaddr = isset($data['NETADDR']) ? iconv('UTF-8', 'windows-1251//TRANSLIT//IGNORE', $data['NETADDR']) : '';
-        $name = isset($data['NAME']) ? iconv('UTF-8', 'windows-1251//TRANSLIT//IGNORE', $data['NAME']) : '';
-
-        $sql = 'INSERT INTO DEVICE (ID_SERVER, NETADDR, NAME, "ACTIVE") VALUES (' .
-            (int)$data['ID_SERVER'] . ', ' .
-            '\'' . addslashes($netaddr) . '\', ' .
-            '\'' . addslashes($name) . '\', ' .
-            (int)$data['ACTIVE'] . ')';
-        Log::instance()->add(Log::DEBUG, 'Сформированный SQL для контроллера: ' . $sql);
-        $result = $this->makeQuery($sql);
-
-        if ($result) {
-            Log::instance()->add(Log::DEBUG, 'Контроллер успешно добавлен');
-            // Получаем последний ID_DEV
-            $sql_max = 'SELECT MAX(ID_DEV) AS last_id FROM DEVICE';
-            Log::instance()->add(Log::DEBUG, 'Запрос для получения последнего ID_DEV: ' . $sql_max);
-            $query = DB::query(Database::SELECT, $sql_max)
-                ->execute(Database::instance('fb'))
-                ->as_array();
-            Log::instance()->add(Log::DEBUG, 'Результат запроса MAX(ID_DEV): ' . print_r($query, true));
-
-            $lastId = null;
-            if (!empty($query) && isset($query[0])) {
-                $lastId = isset($query[0]['last_id']) ? $query[0]['last_id'] :
-                    (isset($query[0]['LAST_ID']) ? $query[0]['LAST_ID'] :
-                        (isset($query[0]['MAX(ID_DEV)']) ? $query[0]['MAX(ID_DEV)'] : null));
-            }
-
-            if ($lastId !== null && $lastId > 0) {
-                Log::instance()->add(Log::DEBUG, 'Добавление дверей начато для ID_DEV: ' . $lastId);
-                $door1_name = 'Дверь ' . $lastId;
-                $door1_sql = 'INSERT INTO DEVICE (ID_SERVER, NETADDR, NAME, "ACTIVE") VALUES (' .
-                    (int)$data['ID_SERVER'] . ', ' .
-                    '\'' . addslashes($netaddr) . '\', ' .
-                    '\'' . addslashes(iconv('UTF-8', 'windows-1251//TRANSLIT//IGNORE', $door1_name)) . '\', ' .
-                    (int)$data['ACTIVE'] . ')';
-                Log::instance()->add(Log::DEBUG, 'Сформированный SQL для первой двери: ' . $door1_sql);
-                $door1_result = $this->makeQuery($door1_sql);
-                if ($door1_result) {
-                    Log::instance()->add(Log::DEBUG, 'Первая дверь успешно добавлена');
-                } else {
-                    Log::instance()->add(Log::ERROR, 'Ошибка при добавлении первой двери: ' . $this->mess);
-                }
-
-                $door2_sql = 'INSERT INTO DEVICE (ID_SERVER, NETADDR, NAME, "ACTIVE") VALUES (' .
-                    (int)$data['ID_SERVER'] . ', ' .
-                    '\'' . addslashes($netaddr) . '\', ' .
-                    '\'' . addslashes(iconv('UTF-8', 'windows-1251//TRANSLIT//IGNORE', $door1_name)) . '\', ' .
-                    (int)$data['ACTIVE'] . ')';
-                Log::instance()->add(Log::DEBUG, 'Сформированный SQL для второй двери: ' . $door2_sql);
-                $door2_result = $this->makeQuery($door2_sql);
-                if ($door2_result) {
-                    Log::instance()->add(Log::DEBUG, 'Вторая дверь успешно добавлена');
-                } else {
-                    Log::instance()->add(Log::ERROR, 'Ошибка при добавлении второй двери: ' . $this->mess);
-                }
-            } else {
-                Log::instance()->add(Log::ERROR, 'Не удалось определить последний ID_DEV: ' . print_r($query, true));
-                $result = false;
-            }
-        } else {
-            Log::instance()->add(Log::ERROR, 'Ошибка при добавлении контроллера: ' . $this->mess);
-        }
-        return $result;
-    }
-
-    public function updateDevice($id, $data) {
-        $sql = 'UPDATE DEVICE SET ' .
-            'ID_SERVER = ' . (int)$data['ID_SERVER'] . ', ' .
-            'NETADDR = \'' . addslashes($data['NETADDR']) . '\', ' .
-            'NAME = \'' . addslashes($data['NAME']) . '\', ' .
-            'INTERVAL = ' . (int)$data['INTERVAL'] . ', ' .
-            'DSS1 = ' . (int)$data['DSS1'] . ', ' .
-            'DSS2 = ' . (int)$data['DSS2'] . ', ' .
-            'FLAG = ' . (int)$data['FLAG'] . ', ' .
-            'ID_PLAN = ' . (int)$data['ID_PLAN'] . ', ' .
-            'POS_X = ' . (int)$data['POS_X'] . ', ' .
-            'POS_Y = ' . (int)$data['POS_Y'] . ', ' .
-            'PSW = \'' . addslashes($data['PSW']) . '\', ' .
-            'ACTIVE = ' . (int)$data['ACTIVE'] . ', ' .
-            'CONFIG = \'' . addslashes($data['CONFIG']) . '\', ' .
-            'PARAM = \'' . addslashes($data['PARAM']) . '\', ' .
-            'TAGNAME = \'' . addslashes($data['TAGNAME']) . '\', ' .
-            'ID_READER = NULL ' .
-            'WHERE ID_DEV = ' . (int)$id;
-        Log::instance()->add(Log::DEBUG, 'Сформированный SQL: ' . $sql);
-        return $this->makeQuery($sql);
-    }
-
-    public function getDeviceById($id_dev) {
-        $sql = 'SELECT ID_DEV, ID_SERVER, NETADDR, NAME, INTERVAL, DSS1, DSS2, FLAG, ID_PLAN, POS_X, POS_Y, PSW, ACTIVE, CONFIG, PARAM, TAGNAME, ID_READER FROM DEVICE WHERE ID_DEV = ' . (int)$id_dev;
-        Log::instance()->add(Log::DEBUG, 'Сформированный SQL: ' . $sql);
-        try {
-            $db = Database::instance('fb');
-            $db->begin();
-            $result = $db->query(Database::SELECT, $sql)->as_array();
-            $db->commit();
-            return !empty($result) ? $result[0] : null;
-        } catch (Exception $e) {
-            if (isset($db)) {
-                $db->rollback();
-            }
-            $this->mess = $e->getMessage();
-            Log::instance()->add(Log::ERROR, 'Ошибка при получении устройства с ID ' . $id_dev . ': ' . $this->mess);
-            return null;
-        }
-    }
-
-    public function deleteDevice($id_dev) {
-        $sql = 'DELETE FROM DEVICE WHERE ID_DEV = ' . (int)$id_dev;
-        Log::instance()->add(Log::DEBUG, 'Сформированный SQL: ' . $sql);
-        return $this->makeQuery($sql);
-    }
-
-    public function getDevices() {
-        $sql = 'SELECT ID_DEV, ID_SERVER, NETADDR, NAME, "ACTIVE" FROM DEVICE';
-        Log::instance()->add(Log::DEBUG, 'Сформированный SQL: ' . $sql);
-        try {
-            $query = DB::query(Database::SELECT, $sql)
-                ->execute(Database::instance('fb'))
-                ->as_array();
-            return $query;
-        } catch (Exception $e) {
-            Log::instance()->add(Log::ERROR, 'Ошибка выполнения запроса: ' . $e->getMessage());
-            return array();
-        }
-    }
-
-
-
+				where RDB$RELATION_NAME = '.$this->_quote((string) $table);
+
+		$query = DB::query(Database::SELECT, $sql)
+			->execute($this->_db())
+			->as_array();
+
+		return (bool) $query;
+	}
+
+	/**
+	 * Проверить наличие хранимой процедуры.
+	 *
+	 * @param string $name
+	 * @return boolean
+	 */
+	public function checkProcedureIsPresent($name)
+	{
+		$sql = 'select distinct RDB$PROCEDURE_NAME
+				from RDB$PROCEDURES
+				where RDB$PROCEDURE_NAME = '.$this->_quote((string) $name);
+
+		$query = DB::query(Database::SELECT, $sql)
+			->execute($this->_db())
+			->as_array();
+
+		return (bool) $query;
+	}
+
+	/**
+	 * Проверить наличие генератора GEN_<ИМЯ>_ID.
+	 *
+	 * @param string $name
+	 * @return boolean
+	 */
+	public function checkGeneratorIsPresent($name)
+	{
+		$sql = 'select distinct RDB$GENERATOR_NAME
+				from RDB$GENERATORS
+				where RDB$GENERATOR_NAME = '.$this->_quote('GEN_'.$name.'_ID');
+
+		$query = DB::query(Database::SELECT, $sql)
+			->execute($this->_db())
+			->as_array();
+
+		return (bool) $query;
+	}
+
+	/**
+	 * Проверить наличие триггера.
+	 *
+	 * @param string $name
+	 * @return boolean
+	 */
+	public function checkTriggerIsPresent($name)
+	{
+		$sql = 'select distinct RDB$TRIGGER_NAME
+				from RDB$TRIGGERS
+				where RDB$TRIGGER_NAME = '.$this->_quote((string) $name);
+
+		$query = DB::query(Database::SELECT, $sql)
+			->execute($this->_db())
+			->as_array();
+
+		return (bool) $query;
+	}
+
+	/**
+	 * Проверить наличие SQL-скрипта объекта.
+	 *
+	 * @param string $name
+	 * @param boolean $data искать в config/sql/data
+	 * @return boolean
+	 */
+	public function hasScript($name, $data = FALSE)
+	{
+		if ( ! $this->_isValidObjectName($name))
+			return FALSE;
+
+		return is_file($this->_scriptPath($name, $data));
+	}
+
+	/**
+	 * Выполнить SQL-запрос без параметров.
+	 *
+	 * @param string $query
+	 * @return boolean
+	 */
+	public function makeQuery($query)
+	{
+		Log::instance()->add(Log::DEBUG, 'Выполняется запрос: '.$query);
+
+		try
+		{
+			$result = $this->_db()->query(NULL, $query);
+			Log::instance()->add(Log::DEBUG, 'Запрос выполнен успешно.');
+			return TRUE;
+		}
+		catch (Exception $e)
+		{
+			$this->mess = $e->getMessage();
+			Log::instance()->add(Log::ERROR, 'Ошибка запроса: '.$this->mess);
+			return FALSE;
+		}
+	}
+
+	/**
+	 * Получить описание таблицы.
+	 *
+	 * @param string $tableName
+	 * @return array
+	 */
+	public function aboutTable($tableName)
+	{
+		$sql = 'select RDB$DESCRIPTION
+				from RDB$RELATIONS
+				where RDB$RELATION_NAME = '.$this->_quote((string) $tableName);
+
+		$result = DB::query(Database::SELECT, $sql)
+			->execute($this->_db())
+			->as_array();
+
+		return Arr::flatten($result);
+	}
+
+	/**
+	 * Удалить таблицу.
+	 *
+	 * @param string $tableName
+	 * @return boolean
+	 */
+	public function delTable($tableName)
+	{
+		if ( ! $this->_isValidObjectName($tableName))
+		{
+			$this->mess = 'Недопустимое имя таблицы.';
+			return FALSE;
+		}
+
+		return $this->makeQuery('DROP TABLE '.$tableName);
+	}
+
+	/**
+	 * Удалить все данные таблицы. Генератор таблицы не затрагивается.
+	 *
+	 * @param string $tableName
+	 * @return boolean
+	 */
+	public function delTableData($tableName)
+	{
+		if ( ! $this->_isValidObjectName($tableName))
+		{
+			$this->mess = 'Недопустимое имя таблицы.';
+			return FALSE;
+		}
+
+		return $this->makeQuery('DELETE FROM '.$tableName);
+	}
+
+	/**
+	 * Загрузить данные из config/sql/data/<name>.sql.
+	 *
+	 * @param string $name
+	 * @return boolean
+	 */
+	public function addTableData($name)
+	{
+		if ( ! $this->hasScript($name, TRUE))
+		{
+			$this->mess = 'Не найден скрипт данных для '.$name.'.';
+			return FALSE;
+		}
+
+		return $this->_runIsql($this->_scriptPath($name, TRUE));
+	}
+
+	/**
+	 * Создать таблицу из config/sql/<name>.sql.
+	 *
+	 * @param string $tableName
+	 * @return boolean
+	 */
+	public function addTable($tableName)
+	{
+		if ( ! $this->hasScript($tableName))
+		{
+			$this->mess = 'Не найден SQL-скрипт для таблицы '.$tableName.'.';
+			return FALSE;
+		}
+
+		return $this->_runIsql($this->_scriptPath($tableName));
+	}
+
+	/**
+	 * Удалить генератор GEN_<ИМЯ>_ID.
+	 *
+	 * @param string $name
+	 * @return boolean
+	 */
+	public function delGenerator($name)
+	{
+		if ( ! $this->_isValidObjectName($name))
+		{
+			$this->mess = 'Недопустимое имя генератора.';
+			return FALSE;
+		}
+
+		return $this->makeQuery('DROP GENERATOR GEN_'.$name.'_ID');
+	}
+
+	/**
+	 * Удалить процедуру.
+	 *
+	 * @param string $name
+	 * @return boolean
+	 */
+	public function delProcedure($name)
+	{
+		if ( ! $this->_isValidObjectName($name))
+		{
+			$this->mess = 'Недопустимое имя процедуры.';
+			return FALSE;
+		}
+
+		return $this->makeQuery('DROP PROCEDURE '.$name);
+	}
+
+	/**
+	 * Создать процедуру из config/sql/<name>.sql.
+	 *
+	 * @param string $name
+	 * @return boolean
+	 */
+	public function addProcedure($name)
+	{
+		if ( ! $this->hasScript($name))
+		{
+			$this->mess = 'Не найден SQL-скрипт для процедуры '.$name.'.';
+			return FALSE;
+		}
+
+		return $this->_runIsql($this->_scriptPath($name));
+	}
+
+	/**
+	 * Создать триггер.
+	 *
+	 * @param string $name
+	 * @return boolean
+	 */
+	public function addTrigger($name)
+	{
+		return $this->addProcedure($name);
+	}
+
+	/**
+	 * Удалить триггер.
+	 *
+	 * @param string $name
+	 * @return boolean
+	 */
+	public function delTrigger($name)
+	{
+		if ( ! $this->_isValidObjectName($name))
+		{
+			$this->mess = 'Недопустимое имя триггера.';
+			return FALSE;
+		}
+
+		return $this->makeQuery('DROP TRIGGER '.$name);
+	}
+
+	/**
+	 * Получить список серверов.
+	 *
+	 * @return array
+	 */
+	public function getServers()
+	{
+		try
+		{
+			return DB::query(Database::SELECT, 'SELECT * FROM SERVER')
+				->execute($this->_db())
+				->as_array();
+		}
+		catch (Exception $e)
+		{
+			$this->mess = $e->getMessage();
+			Log::instance()->add(Log::ERROR, 'Ошибка получения списка серверов: '.$this->mess);
+			return array();
+		}
+	}
+
+	/**
+	 * Получить сервер по ID.
+	 *
+	 * @param integer $id_server
+	 * @return array|null
+	 */
+	public function getServerById($id_server)
+	{
+		$sql = 'SELECT * FROM SERVER WHERE ID_SERVER = '.(int) $id_server;
+
+		try
+		{
+			$result = DB::query(Database::SELECT, $sql)
+				->execute($this->_db())
+				->as_array();
+
+			return ! empty($result) ? $result[0] : NULL;
+		}
+		catch (Exception $e)
+		{
+			$this->mess = $e->getMessage();
+			Log::instance()->add(Log::ERROR, 'Ошибка получения сервера: '.$this->mess);
+			return NULL;
+		}
+	}
+
+	/**
+	 * Добавить сервер.
+	 *
+	 * @param array $data
+	 * @return boolean
+	 */
+	public function addServer($data)
+	{
+		$name = $this->_encode(Arr::get($data, 'NAME', ''));
+
+		$sql = 'INSERT INTO SERVER (ID_DB, NAME, IP, PORT, "ACTIVE") VALUES ('.
+			(int) Arr::get($data, 'ID_DB', 1).', '.
+			$this->_quote($name).', '.
+			(int) Arr::get($data, 'IP', 0).', '.
+			(int) Arr::get($data, 'PORT', 0).', '.
+			(int) Arr::get($data, 'ACTIVE', 0).')';
+
+		return $this->makeQuery($sql);
+	}
+
+	/**
+	 * Обновить сервер.
+	 *
+	 * @param integer $id
+	 * @param array $data
+	 * @return boolean
+	 */
+	public function updateServer($id, $data)
+	{
+		$name = $this->_encode(Arr::get($data, 'NAME', ''));
+
+		$sql = 'UPDATE SERVER SET '.
+			'ID_DB = '.(int) Arr::get($data, 'ID_DB', 1).', '.
+			'NAME = '.$this->_quote($name).', '.
+			'IP = '.(int) Arr::get($data, 'IP', 0).', '.
+			'PORT = '.(int) Arr::get($data, 'PORT', 0).', '.
+			'"ACTIVE" = '.(int) Arr::get($data, 'ACTIVE', 0).' '.
+			'WHERE ID_SERVER = '.(int) $id;
+
+		return $this->makeQuery($sql);
+	}
+
+	/**
+	 * Удалить сервер.
+	 *
+	 * @param integer $id_server
+	 * @return boolean
+	 */
+	public function deleteServer($id_server)
+	{
+		return $this->makeQuery('DELETE FROM SERVER WHERE ID_SERVER = '.(int) $id_server);
+	}
+
+	/**
+	 * Добавить категорию доступа.
+	 *
+	 * @param string $name
+	 * @return boolean
+	 */
+	public function addAccessName($name)
+	{
+		$name = $this->_encode((string) $name);
+
+		return $this->makeQuery(
+			'INSERT INTO ACCESSNAME (ID_DB, NAME) VALUES (1, '.$this->_quote($name).')'
+		);
+	}
+
+	/**
+	 * Добавить устройство.
+	 *
+	 * @param array $data
+	 * @return boolean
+	 */
+	public function addDevice($data)
+	{
+		$netaddr = $this->_encode(Arr::get($data, 'NETADDR', ''));
+		$name = $this->_encode(Arr::get($data, 'NAME', ''));
+		$id_server = (int) Arr::get($data, 'ID_SERVER', 0);
+		$active = (int) Arr::get($data, 'ACTIVE', 0);
+
+		$sql = 'INSERT INTO DEVICE (ID_SERVER, NETADDR, NAME, "ACTIVE") VALUES ('.
+			$id_server.', '.
+			$this->_quote($netaddr).', '.
+			$this->_quote($name).', '.
+			$active.')';
+
+		if ( ! $this->makeQuery($sql))
+			return FALSE;
+
+		// Получаем ID только что добавленного устройства.
+		try
+		{
+			$query = DB::query(
+				Database::SELECT,
+				'SELECT MAX(ID_DEV) AS last_id FROM DEVICE WHERE ID_SERVER = '.$id_server
+			)
+				->execute($this->_db())
+				->as_array();
+		}
+		catch (Exception $e)
+		{
+			$this->mess = $e->getMessage();
+			Log::instance()->add(Log::ERROR, 'Не удалось получить ID нового устройства: '.$this->mess);
+			return FALSE;
+		}
+
+		$last_id = NULL;
+
+		if ( ! empty($query))
+		{
+			$row = $query[0];
+			$last_id = Arr::get($row, 'LAST_ID', Arr::get($row, 'last_id'));
+		}
+
+		if ($last_id === NULL)
+		{
+			$this->mess = 'Не удалось определить ID нового устройства.';
+			return FALSE;
+		}
+
+		// Для контроллера создаются две двери.
+		$door_names = array(
+			'Дверь '.$last_id.' (1)',
+			'Дверь '.$last_id.' (2)',
+		);
+
+		foreach ($door_names as $door_name)
+		{
+			$door_name = $this->_encode($door_name);
+			$door_sql = 'INSERT INTO DEVICE (ID_SERVER, NETADDR, NAME, "ACTIVE") VALUES ('.
+				$id_server.', '.
+				$this->_quote($netaddr).', '.
+				$this->_quote($door_name).', '.
+				$active.')';
+
+			if ( ! $this->makeQuery($door_sql))
+			{
+				return FALSE;
+			}
+		}
+
+		return TRUE;
+	}
+
+	/**
+	 * Обновить устройство.
+	 *
+	 * @param integer $id
+	 * @param array $data
+	 * @return boolean
+	 */
+	public function updateDevice($id, $data)
+	{
+		$netaddr = $this->_encode(Arr::get($data, 'NETADDR', ''));
+		$name = $this->_encode(Arr::get($data, 'NAME', ''));
+
+		$sql = 'UPDATE DEVICE SET '.
+			'ID_SERVER = '.(int) Arr::get($data, 'ID_SERVER', 0).', '.
+			'NETADDR = '.$this->_quote($netaddr).', '.
+			'NAME = '.$this->_quote($name).', '.
+			'INTERVAL = '.(int) Arr::get($data, 'INTERVAL', 0).', '.
+			'DSS1 = '.(int) Arr::get($data, 'DSS1', 0).', '.
+			'DSS2 = '.(int) Arr::get($data, 'DSS2', 0).', '.
+			'FLAG = '.(int) Arr::get($data, 'FLAG', 0).', '.
+			'ID_PLAN = '.(int) Arr::get($data, 'ID_PLAN', 0).', '.
+			'POS_X = '.(int) Arr::get($data, 'POS_X', 0).', '.
+			'POS_Y = '.(int) Arr::get($data, 'POS_Y', 0).', '.
+			'PSW = '.$this->_quote($this->_encode(Arr::get($data, 'PSW', ''))).', '.
+			'"ACTIVE" = '.(int) Arr::get($data, 'ACTIVE', 0).', '.
+			'CONFIG = '.$this->_quote($this->_encode(Arr::get($data, 'CONFIG', ''))).', '.
+			'PARAM = '.$this->_quote($this->_encode(Arr::get($data, 'PARAM', ''))).', '.
+			'TAGNAME = '.$this->_quote($this->_encode(Arr::get($data, 'TAGNAME', ''))).' '.
+			'WHERE ID_DEV = '.(int) $id;
+
+		return $this->makeQuery($sql);
+	}
+
+	/**
+	 * Получить устройство по ID.
+	 *
+	 * @param integer $id_dev
+	 * @return array|null
+	 */
+	public function getDeviceById($id_dev)
+	{
+		$sql = 'SELECT ID_DEV, ID_SERVER, NETADDR, NAME, INTERVAL, DSS1, DSS2, FLAG, '.
+			'ID_PLAN, POS_X, POS_Y, PSW, "ACTIVE", CONFIG, PARAM, TAGNAME, ID_READER '.
+			'FROM DEVICE WHERE ID_DEV = '.(int) $id_dev;
+
+		try
+		{
+			$result = DB::query(Database::SELECT, $sql)
+				->execute($this->_db())
+				->as_array();
+
+			return ! empty($result) ? $result[0] : NULL;
+		}
+		catch (Exception $e)
+		{
+			$this->mess = $e->getMessage();
+			Log::instance()->add(Log::ERROR, 'Ошибка получения устройства: '.$this->mess);
+			return NULL;
+		}
+	}
+
+	/**
+	 * Удалить устройство.
+	 *
+	 * @param integer $id_dev
+	 * @return boolean
+	 */
+	public function deleteDevice($id_dev)
+	{
+		return $this->makeQuery('DELETE FROM DEVICE WHERE ID_DEV = '.(int) $id_dev);
+	}
+
+	/**
+	 * Получить список устройств.
+	 *
+	 * @return array
+	 */
+	public function getDevices()
+	{
+		try
+		{
+			return DB::query(
+				Database::SELECT,
+				'SELECT ID_DEV, ID_SERVER, NETADDR, NAME, "ACTIVE" FROM DEVICE'
+			)
+				->execute($this->_db())
+				->as_array();
+		}
+		catch (Exception $e)
+		{
+			$this->mess = $e->getMessage();
+			Log::instance()->add(Log::ERROR, 'Ошибка получения списка устройств: '.$this->mess);
+			return array();
+		}
+	}
+
+	/**
+	 * Подключение к БД FB.
+	 *
+	 * @return Database
+	 */
+	protected function _db()
+	{
+		return Database::instance($this->_connectName);
+	}
+
+	/**
+	 * Перекодировать строку для БД (WIN1251).
+	 *
+	 * @param string $value
+	 * @return string
+	 */
+	protected function _encode($value)
+	{
+		$encoded = iconv('UTF-8', 'windows-1251//TRANSLIT//IGNORE', (string) $value);
+
+		return ($encoded === FALSE) ? (string) $value : $encoded;
+	}
+
+	/**
+	 * Экранировать строковое значение для Firebird SQL.
+	 *
+	 * PDO::quote() у ODBC-драйвера Firebird возвращает пустую строку,
+	 * поэтому используем штатное удвоение апострофа.
+	 *
+	 * @param string $value
+	 * @return string
+	 */
+	protected function _quote($value)
+	{
+		return "'".str_replace("'", "''", (string) $value)."'";
+	}
+
+	/**
+	 * Проверить допустимость имени SQL-объекта.
+	 *
+	 * @param string $name
+	 * @return boolean
+	 */
+	protected function _isValidObjectName($name)
+	{
+		return is_string($name) && preg_match('/^[A-Za-z][A-Za-z0-9_]*$/', $name);
+	}
+
+	/**
+	 * Путь к SQL-скрипту.
+	 *
+	 * @param string $name
+	 * @param boolean $data
+	 * @return string
+	 */
+	protected function _scriptPath($name, $data = FALSE)
+	{
+		return MODPATH.'setup/config/sql/'.($data ? 'data/' : '').$name.'.sql';
+	}
+
+	/**
+	 * Выполнить SQL-скрипт через isql.exe.
+	 *
+	 * @param string $script_path
+	 * @return boolean
+	 */
+	protected function _runIsql($script_path)
+	{
+		$isql_path = Kohana::$config->load('setup')->get('isql_path', '');
+
+		if ( ! $isql_path OR ! is_file($isql_path))
+		{
+			$this->mess = 'Не найден isql.exe: '.$isql_path;
+			return FALSE;
+		}
+
+		$database_config = Kohana::$config->load('database')->get($this->_connectName, array());
+		$connection = Arr::get($database_config, 'connection', array());
+		$username = Arr::get($connection, 'username', 'SYSDBA');
+		$password = Arr::get($connection, 'password', '');
+
+		$database = $this->serverIP.'/'.$this->serverPort.':'.$this->db_path;
+
+		$command = escapeshellarg($isql_path).
+			' '.escapeshellarg($database).
+			' -user '.escapeshellarg($username).
+			' -pass '.escapeshellarg($password).
+			' -i '.escapeshellarg($script_path).
+			' 2>&1';
+
+		$encoded_command = iconv('UTF-8', 'CP1251//IGNORE', $command);
+
+		if ($encoded_command !== FALSE)
+		{
+			$command = $encoded_command;
+		}
+
+		$output = array();
+		$exit_code = 0;
+
+		exec($command, $output, $exit_code);
+
+		$output_text = iconv('CP1251', 'UTF-8//IGNORE', implode("\n", $output));
+
+		if ($output_text === FALSE)
+		{
+			$output_text = implode("\n", $output);
+		}
+
+		Log::instance()->add(Log::DEBUG, 'isql: скрипт '.$script_path);
+		Log::instance()->add(Log::DEBUG, 'Результат isql (код '.$exit_code.'): '.$output_text);
+
+		$has_sql_error = (
+			stripos($output_text, 'Statement failed') !== FALSE
+			OR stripos($output_text, 'SQL error code') !== FALSE
+			OR stripos($output_text, 'Dynamic SQL Error') !== FALSE
+		);
+
+		if ($exit_code !== 0 OR $has_sql_error)
+		{
+			$this->mess = trim($output_text) ?: 'isql завершился с кодом '.$exit_code;
+			return FALSE;
+		}
+
+		return TRUE;
+	}
 }
