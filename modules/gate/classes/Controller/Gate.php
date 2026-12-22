@@ -39,6 +39,7 @@ class Controller_Gate extends Controller_Template { // класс описыва
 		// которого в модуле нет.
 		$content = View::factory('gate/list', array(
 			'gate_list'=>Model::factory('gates')->getAll(),
+			'cvs_settings'=>Model_Cvs::load(),
 		));
 		$this->template->content = $content;
 	}
@@ -70,6 +71,7 @@ class Controller_Gate extends Controller_Template { // класс описыва
 		$content = View::factory('gate/list', array(
 			
 			'gate_list'=>$id,
+			'cvs_settings'=>Model_Cvs::load(),
 			
 		
 		));
@@ -266,6 +268,79 @@ class Controller_Gate extends Controller_Template { // класс описыва
 						$this->redirect('gate');
 				}
 		
+			break;
+
+			case 'save_cvs':		//сохранить настройки подключения к CVS
+				$post = $this->request->post();
+				$input = Model_Cvs::extractInput(is_array($post) ? $post : array());
+				$errors = array();
+				$settings = Model_Cvs::validate($input, $errors);
+
+				if ($settings === FALSE)
+				{
+					Session::instance()->set('e_mess', $errors);
+				}
+				elseif (Model_Cvs::save($settings))
+				{
+					Session::instance()->set('ok_mess', array('cvs_saved' => 'Настройки подключения к cvs сохранены'));
+				}
+				else
+				{
+					Session::instance()->set('e_mess', array('cvs_save' => 'Не удалось сохранить настройки подключения к cvs'));
+				}
+
+				$this->redirect('gate/list');
+			break;
+
+			case 'check_cvs':		//проверить подключение к CVS по введённым настройкам
+				$post = $this->request->post();
+				$post = is_array($post) ? $post : array();
+				$errors = array();
+
+				if (Model_Cvs::hasInput($post))
+				{
+					$input = Model_Cvs::extractInput($post);
+					$settings = Model_Cvs::validate($input, $errors);
+				}
+				else
+				{
+					$settings = Model_Cvs::load();
+					if (Model_Cvs::validate($settings, $errors) === FALSE)
+					{
+						$settings = FALSE;
+					}
+				}
+
+				$ok = FALSE;
+				if ($settings !== FALSE)
+				{
+					$check_url = Model_Cvs::buildUrl($settings);
+					$ok = Model_Cvs::checkConnection($check_url);
+				}
+
+				$message = $ok ? 'OK' : 'Ошибка подключения';
+
+				if ($this->request->is_ajax())
+				{
+					$this->auto_render = FALSE;
+					$this->response->headers('Content-Type', 'application/json');
+					$this->response->body(json_encode(array(
+						'status' => $ok ? 'ok' : 'error',
+						'message' => $message,
+					)));
+					break;
+				}
+
+				if ($ok)
+				{
+					Session::instance()->set('ok_mess', array('cvs_check' => $message));
+				}
+				else
+				{
+					Session::instance()->set('e_mess', array('cvs_check' => $message));
+				}
+
+				$this->redirect('gate/list');
 			break;
 			
 			default:

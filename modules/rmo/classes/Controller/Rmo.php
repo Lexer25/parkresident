@@ -620,7 +620,7 @@ public function action_opengateCVS()//передача команды на от�
 				$event->idGate=Arr::get($_POST, 'id');
 				$event->comment=Text::limit_chars(Arr::get($result, 'edesc'), 255).' '.$event->result->id_events;
 				$event->insert();
-				Log::instance()->add(Log::DEBUG, '561-2 sendOpen '.Debug::vars(Arr::get($result, 'edesc')));
+				Log::instance()->add(Log::DEBUG, '623-2 sendOpen '.Debug::vars(Arr::get($result, 'edesc')));
 				Session::instance()->set('e_mess', array(Arr::get($result, 'edesc')));
 			}
 			//echo Debug::vars('567');exit;
