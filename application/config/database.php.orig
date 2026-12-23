@@ -1,0 +1,22 @@
+<?php defined('SYSPATH') OR die('No direct access allowed.');
+
+return array
+(
+	'fb' => array(
+		'type'			=> 'pdo',
+		'connection'	=> array(
+<<<<<<< HEAD
+			//'dsn'		=> 'odbc:SDUO',
+			'dsn'		=> 'odbc:HL',
+=======
+			'dsn'		=> 'odbc:HL2',
+>>>>>>> b2aad21214691b961e86edfd48598b70bd5425f7
+			'charset'   => 'windows-1251',
+			'username'	=> 'SYSDBA',
+			'password'	=> 'temp',
+			)
+		),
+    'charset' =>  'UTF8',
+    'profiling' =>  TRUE,
+
+);

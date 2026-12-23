@@ -85,6 +85,13 @@ class Controller_Gate extends Controller_Template { // класс описыва
 		//echo Debug::vars('68', $_SESSION);
 		
 		$todo = $this->request->post('todo');
+		// Без авторизации разрешена только проверка подключения к CVS.
+		// Все действия, изменяющие данные, должны выполняться только после входа.
+		if ($todo !== 'check_cvs' AND ! Auth::instance()->logged_in())
+		{
+			Session::instance()->set('e_mess', array('auth_required' => 'Для выполнения действия требуется авторизация'));
+			$this->redirect('gate/list');
+		}
 		$_data=Validation::factory($this->request->post());
 		switch ($todo){
 			case 'add'://добавление новой парковки
@@ -243,6 +250,23 @@ class Controller_Gate extends Controller_Template { // класс описыва
 					Model::factory('gates')->check_count_on();
 					$this->redirect('gate');
 			break;
+
+			case 'save_work_mode':		//сохранить параметры режима работы
+				$gates = Model::factory('gates');
+				$testMode = (int) $this->request->post('testMode') ? 1 : 0;
+				$debug = (int) $this->request->post('debug') ? 1 : 0;
+
+				if ($gates->setTestMode($testMode) AND $gates->setDebug($debug))
+				{
+					Session::instance()->set('ok_mess', array('work_mode_saved' => 'Параметры режима работы сохранены'));
+				}
+				else
+				{
+					Session::instance()->set('e_mess', array('work_mode_save' => 'Не удалось сохранить параметры режима работы'));
+				}
+
+				$this->redirect('gate/list');
+			break;
 			
 			case 'open'://включить счетчики свободных мест
 				echo Debug::vars('295', $_POST); exit;
@@ -352,6 +376,12 @@ class Controller_Gate extends Controller_Template { // класс описыва
 	
 	public function action_edit()//редактировать и просматривать  ворота
 	{
+		if ( ! Auth::instance()->logged_in())
+		{
+			Session::instance()->set('e_mess', array('auth_required' => 'Для редактирования ворот требуется авторизация'));
+			$this->redirect('gate/list');
+		}
+
 		$id_gate = $this->request->param('id');
 
 		// id приходит из адреса, поэтому в SQL отдаём только цифры

@@ -110,7 +110,7 @@
         </div>
 
         <?php
-        if ( ! empty($showAccessLevel))
+      /*   if ( ! empty($showAccessLevel))
         {
             $file = Kohana::find_file('views/setup', 'viewAccessLevel');
 
@@ -138,7 +138,7 @@
             {
                 include $file;
             }
-        }
+        } */
         ?>
     </div>
 </div>

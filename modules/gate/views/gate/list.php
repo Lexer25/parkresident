@@ -73,6 +73,11 @@ document.addEventListener('DOMContentLoaded', function() {
         "id_dev" => string(3) "100"
         "mode" => string(1) "1"
 		*/
+$gate_can_edit = Auth::Instance()->logged_in();
+$gate_readonly_attributes = $gate_can_edit ? array() : array('readonly' => 'readonly');
+$gate_disabled_attributes = $gate_can_edit ? array() : array('disabled' => 'disabled');
+$gate_disabled_html = $gate_can_edit ? '' : ' disabled="disabled"';
+
 echo Form::open('gate/control');
 ?>
 <script type="text/javascript">
@@ -159,18 +164,23 @@ echo Form::open('gate/control');
 		</table>		
 			
 		
-		<?php if(Auth::Instance()->logged_in())
+		<?php
+		if ($gate_can_edit)
 		{
 			echo Form::button('todo', __('gate_edit'), array('value'=>'edit','class'=>'btn btn-success', 'type' => 'submit'));	
 			echo Form::button('todo', __('gate_del'), array('value'=>'del','class'=>'btn btn-danger', 'type' => 'submit', 'onclick'=>'return confirm(\''.__('delete').'?\') ? true : false;'));
 			//echo Form::button('todo', __('gate_open'), array('value'=>'open','class'=>'btn btn-danger', 'type' => 'submit', 'onclick'=>'return confirm(\''.__('Open').'?\') ? true : false;'));
-			echo Form::close();
-			echo Form::open('gate/control');
-		
+		}
+		echo Form::close();
 		?>
 		
 		</div>
 	</div>
+
+	<?php
+	// Управляющие разделы показываются всем, но без авторизации поля и кнопки заблокированы.
+	echo Form::open('gate/control');
+	?>
 
 
 
@@ -185,10 +195,8 @@ echo Form::open('gate/control');
 
 				<?
 				echo __('Регстрация новых ворот');
-				echo Form::input('name', 'Новые ворота');
-				echo Form::button('todo', __('reg_gate'), array('value'=>'add','class'=>'btn btn-success', 'type' => 'submit'));	
-			echo Form::close();
-			echo Form::open('gate/control');	
+				echo Form::input('name', 'Новые ворота', $gate_readonly_attributes);
+				echo Form::button('todo', __('reg_gate'), array_merge(array('value'=>'add','class'=>'btn btn-success', 'type' => 'submit'), $gate_disabled_attributes));
 				?>	
 
 			  </div>
@@ -198,24 +206,52 @@ echo Form::open('gate/control');
 
 			<div class="panel panel-primary">
 				  <div class="panel-heading">
-					<h3 class="panel-title"><?php echo __('Управление подсчетом свободных мест');?></h3>
+					<h3 class="panel-title"><?php echo __('Режим работы');?></h3>
 				  </div>
 				  <div class="panel-body">
 						<?
+						//echo Debug::vars('205', Model::Factory('gates')->checkplaceenable());exit;
 						//echo Form::hidden('id_parking', Arr::get($value,'id_parking'));
 						//if($checkplaceenable>0)
-						if(true)
+						if(Model::Factory('gates')->checkplaceenable())
 						{
 						echo ' <span class="label label-success">'.__('Счетчики свободных мест включены').'</span><br><br>';
-						//echo Form::button('todo', __('Контроль свободных включен'), array('value'=>'check_count_on','class'=>'btn btn-success', 'type' => 'submit'));	
-						echo Form::button('todo', __('Контроль свободных мест выключить!'), array('value'=>'check_count_off','class'=>'btn btn-danger', 'type' => 'submit'));	
+						echo Form::button('todo', __('Контроль свободных мест выключить!'), array_merge(array('value'=>'check_count_off','class'=>'btn btn-danger', 'type' => 'submit'), $gate_disabled_attributes));
 						} else {
 							
 						echo ' <span class="label label-danger">'.__('Счетчики свободных мест вЫключены').'</span><br><br>';
-						echo Form::button('todo', __('Контроль свободных включить!'), array('value'=>'check_count_on','class'=>'btn btn-success', 'type' => 'submit'));	
-						//echo Form::button('todo', __('Контроль свободных мест выключить!'), array('value'=>'check_count_off','class'=>'btn btn-danger', 'type' => 'submit'));	
+						echo Form::button('todo', __('Контроль свободных включить!'), array_merge(array('value'=>'check_count_on','class'=>'btn btn-success', 'type' => 'submit'), $gate_disabled_attributes));
 						}
 						?>	
+
+						<hr>
+						<?php
+						$testMode = Model::factory('gates')->getTestMode();
+						$debug = Model::factory('gates')->getDebug();
+						?>
+						<div class="form-group">
+							<label for="testMode">
+								<?php
+								echo Form::hidden('testMode', 0);
+								echo Form::checkbox('testMode', 1, $testMode, array_merge(array('id'=>'testMode'), $gate_disabled_attributes));
+								?>
+								testMode
+							</label>
+							<p class="help-block">False – рабочий режим,<br>True – разрешен проезд по любому идентификатору.</p>
+						</div>
+						<div class="form-group">
+							<label for="debug">
+								<?php
+								echo Form::hidden('debug', 0);
+								echo Form::checkbox('debug', 1, $debug, array_merge(array('id'=>'debug'), $gate_disabled_attributes));
+								?>
+								debug
+							</label>
+							<p class="help-block">False – рабочий режим,<br>True – команды на контроллеры и табло не подаются.</p>
+						</div>
+						<?php
+						echo Form::button('todo', 'Сохранить параметры режима', array_merge(array('value'=>'save_work_mode','class'=>'btn btn-success', 'type' => 'submit'), $gate_disabled_attributes));
+						?>
 				  </div>
 			</div>
 			
@@ -310,10 +346,10 @@ echo Form::open('gate/control');
 						echo '<tr>';
 							echo '<td>'. Arr::get($value,'EVENTCODE');'</td>';
 							echo '<td>'. iconv('windows-1251','UTF-8',Arr::get($value,'EVENTNAME')).'</td>';
-							echo '<td>'. Form::input('new_tablo_text['.Arr::get($value,'EVENTCODE').']', iconv('windows-1251','UTF-8',Arr::get($value,'EVENTMESSAGE')), array('size'=>50, 'maxlength'=>50)).'</td>';
-							echo '<td>'. Form::input('dx['.Arr::get($value,'EVENTCODE').']', Arr::get($param,'dx', 0), array('type'=>'number', 'size'=>'2', 'min'=>'0', 'max'=>'64')).'</td>';
-							echo '<td>'. Form::input('dy['.Arr::get($value,'EVENTCODE').']', Arr::get($param,'dy', 0), array('type'=>'number', 'size'=>'2', 'min'=>'0', 'max'=>'16')).'</td>';
-							echo '<td><select name=messColor['.Arr::get($value,'EVENTCODE').'] size=1 style="background: #'.Arr::get($styleList, Arr::get($param,'messColor')).'; color: #FFF;" onChange="this.style.backgroundColor=this.options[this.selectedIndex].style.backgroundColor"> ';
+							echo '<td>'. Form::input('new_tablo_text['.Arr::get($value,'EVENTCODE').']', iconv('windows-1251','UTF-8',Arr::get($value,'EVENTMESSAGE')), array_merge(array('size'=>50, 'maxlength'=>50), $gate_readonly_attributes)).'</td>';
+							echo '<td>'. Form::input('dx['.Arr::get($value,'EVENTCODE').']', Arr::get($param,'dx', 0), array_merge(array('type'=>'number', 'size'=>'2', 'min'=>'0', 'max'=>'64'), $gate_readonly_attributes)).'</td>';
+							echo '<td>'. Form::input('dy['.Arr::get($value,'EVENTCODE').']', Arr::get($param,'dy', 0), array_merge(array('type'=>'number', 'size'=>'2', 'min'=>'0', 'max'=>'16'), $gate_readonly_attributes)).'</td>';
+							echo '<td><select name=messColor['.Arr::get($value,'EVENTCODE').'] size=1 style="background: #'.Arr::get($styleList, Arr::get($param,'messColor')).'; color: #FFF;"'.$gate_disabled_html.' onChange="this.style.backgroundColor=this.options[this.selectedIndex].style.backgroundColor"> ';
 								foreach ($styleList as $key2=>$value2)
 								{
 									if($key2==Arr::get($param,'messColor'))
@@ -332,7 +368,7 @@ echo Form::open('gate/control');
 							
 							echo '<td>'.Form::select('messScroll['.Arr::get($value,'EVENTCODE').']',array('0'=>'Нет','1'=>'Да',),
 								Arr::get($param,'messScroll',0),
-								array('type'=>'number', 'size'=>'1', 'min'=>'0', 'max'=>'3')).Arr::get($param,'messScroll').'</td>';
+								array_merge(array('type'=>'number', 'size'=>'1', 'min'=>'0', 'max'=>'3'), $gate_disabled_attributes)).Arr::get($param,'messScroll').'</td>';
 						echo '</tr>';	
 						$i++;
 					
@@ -408,7 +444,7 @@ echo Form::open('gate/control');
 <hr>	
 			
 		
-<?php echo Form::button('todo', __('Сохранить'), array('value'=>'set_tablo_text','class'=>'btn btn-success', 'type' => 'submit'));?>
+<?php echo Form::button('todo', __('Сохранить'), array_merge(array('value'=>'set_tablo_text','class'=>'btn btn-success', 'type' => 'submit'), $gate_disabled_attributes));?>
 
 					
 		</div>
@@ -421,12 +457,9 @@ echo Form::open('gate/control');
 			
 			
 			
-		<?php } else {
-			//echo Form::button('todo', Kohana::message('rubic','to_view'), array('value'=>'edit_rubic','class'=>'btn btn-success', 'type' => 'submit'));	
-		}?>
-
-
-<?php echo Form::close();?>
+		<?php
+		echo Form::close();
+		?>
 <?php
 echo View::factory('gate/cvs', array(
 	'cvs_settings' => isset($cvs_settings) ? $cvs_settings : Model_Cvs::load(),

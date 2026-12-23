@@ -12,6 +12,36 @@ $cvs_port = $cvs_settings[Model_Cvs::NAME_PORT];
 $cvs_url = $cvs_settings[Model_Cvs::NAME_URL];
 
 $ipv4_pattern = '^(?:(?:25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)\.){3}(?:25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)$';
+$cvs_can_edit = Auth::Instance()->logged_in();
+
+$protocol_attributes = array('id' => 'cvs_protocol', 'class' => 'form-control');
+$ip_attributes = array(
+	'id' => 'cvs_ip',
+	'class' => 'form-control',
+	'type' => 'text',
+	'maxlength' => '15',
+	'placeholder' => '192.168.1.10',
+	'pattern' => $ipv4_pattern,
+	'title' => 'Например: 192.168.1.10',
+	'autocomplete' => 'off',
+	'required' => 'required',
+);
+$url_attributes = array(
+	'id' => 'cvs_url',
+	'class' => 'form-control',
+	'type' => 'text',
+	'maxlength' => '100',
+	'placeholder' => '/cvs',
+	'autocomplete' => 'off',
+	'required' => 'required',
+);
+
+if ( ! $cvs_can_edit)
+{
+	$protocol_attributes['disabled'] = 'disabled';
+	$ip_attributes['readonly'] = 'readonly';
+	$url_attributes['readonly'] = 'readonly';
+}
 ?>
 
 <div class="panel panel-primary" id="cvs-connection-settings">
@@ -27,8 +57,9 @@ $ipv4_pattern = '^(?:(?:25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)\.){3}(?:25[0-5]|2[
 				'cvs_protocol',
 				array('http' => 'http', 'https' => 'https'),
 				$cvs_protocol,
-				array('id' => 'cvs_protocol', 'class' => 'form-control')
+				$protocol_attributes
 			); ?>
+			<?php if ( ! $cvs_can_edit) echo Form::hidden('cvs_protocol', $cvs_protocol); ?>
 		</div>
 
 		<div class="form-group">
@@ -36,17 +67,7 @@ $ipv4_pattern = '^(?:(?:25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)\.){3}(?:25[0-5]|2[
 			<?php echo Form::input(
 				'cvs_ip',
 				$cvs_ip,
-				array(
-					'id' => 'cvs_ip',
-					'class' => 'form-control',
-					'type' => 'text',
-					'maxlength' => '15',
-					'placeholder' => '192.168.1.10',
-					'pattern' => $ipv4_pattern,
-					'title' => 'Например: 192.168.1.10',
-					'autocomplete' => 'off',
-					'required' => 'required',
-				)
+				$ip_attributes
 			); ?>
 		</div>
 
@@ -68,6 +89,11 @@ $ipv4_pattern = '^(?:(?:25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)\.){3}(?:25[0-5]|2[
 				$port_attributes['readonly'] = 'readonly';
 				$port_attributes['aria-readonly'] = 'true';
 			}
+			if ( ! $cvs_can_edit)
+			{
+				$port_attributes['readonly'] = 'readonly';
+				$port_attributes['aria-readonly'] = 'true';
+			}
 			echo Form::input('cvs_port', $cvs_port, $port_attributes);
 			?>
 			<span id="cvs_port_hint" class="help-block" style="display: inline-block; margin: 0 0 0 10px; vertical-align: middle;">Обычно указывают 80 или 8080</span>
@@ -78,20 +104,12 @@ $ipv4_pattern = '^(?:(?:25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)\.){3}(?:25[0-5]|2[
 			<?php echo Form::input(
 				'cvs_url',
 				$cvs_url,
-				array(
-					'id' => 'cvs_url',
-					'class' => 'form-control',
-					'type' => 'text',
-					'maxlength' => '100',
-					'placeholder' => '/cvs',
-					'autocomplete' => 'off',
-					'required' => 'required',
-				)
+				$url_attributes
 			); ?>
 		</div>
 
 		<div class="form-group" style="margin-top: 15px;">
-			<?php echo Form::button('todo', 'Сохранить', array('id' => 'cvs-save', 'type' => 'submit', 'value' => 'save_cvs', 'class' => 'btn btn-success')); ?>
+			<?php if ($cvs_can_edit) echo Form::button('todo', 'Сохранить', array('id' => 'cvs-save', 'type' => 'submit', 'value' => 'save_cvs', 'class' => 'btn btn-success')); ?>
 			<?php echo Form::button('todo', 'Проверить подключение', array('id' => 'cvs-check', 'type' => 'submit', 'value' => 'check_cvs', 'class' => 'btn btn-default', 'style' => 'margin-left: 6px;')); ?>
 			<span id="cvs-check-result" style="margin-left: 10px; font-weight: bold;"></span>
 		</div>
@@ -101,6 +119,8 @@ $ipv4_pattern = '^(?:(?:25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)\.){3}(?:25[0-5]|2[
 
 <script type="text/javascript">
 (function () {
+	var cvsCanEdit = <?php echo $cvs_can_edit ? 'true' : 'false'; ?>;
+
 	function initCvsConnectionSettings() {
 		var protocol = document.getElementById('cvs_protocol');
 		var port = document.getElementById('cvs_port');
@@ -111,7 +131,7 @@ $ipv4_pattern = '^(?:(?:25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)\.){3}(?:25[0-5]|2[
 		var lastHttpPort = protocol.value === 'http' ? port.value : '80';
 
 		function setReadonly(readonly) {
-			if (readonly) {
+			if (readonly || !cvsCanEdit) {
 				port.setAttribute('readonly', 'readonly');
 				port.setAttribute('aria-readonly', 'true');
 			} else {

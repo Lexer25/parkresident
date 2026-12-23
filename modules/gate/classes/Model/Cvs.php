@@ -22,6 +22,7 @@ class Model_Cvs extends Model {
 	const DEFAULT_PROTOCOL = 'http';
 	const DEFAULT_PORT = '8080';
 	const DEFAULT_URL = '/cvs';
+	const DEFAULT_IP = '127.0.0.1';
 
 	/**
 	 * Значения по умолчанию для формы.
@@ -54,7 +55,7 @@ class Model_Cvs extends Model {
 		$sql = "SELECT NAME, VALUE_STR, VALUE_INT
 			FROM HL_SETTING
 			WHERE UPPER(NAME) IN
-				('CVS_PROTOCOL', 'CVS_IP', 'CVS_PORT', 'CVS_URL', 'IP_CVS', 'PORT_CVS')";
+				('CVS_PROTOCOL', 'CVS_IP', 'CVS_PORT', 'CVS_URL')";
 
 		try
 		{
@@ -94,7 +95,7 @@ class Model_Cvs extends Model {
 			$protocol = self::DEFAULT_PROTOCOL;
 		}
 
-		$ip = trim((string) Arr::get($values, 'CVS_IP', Arr::get($values, 'IP_CVS', '')));
+		$ip = trim((string) Arr::get($values, 'CVS_IP', self::DEFAULT_IP));
 
 		$url = trim((string) Arr::get($values, 'CVS_URL', self::DEFAULT_URL));
 		if ($url === '')

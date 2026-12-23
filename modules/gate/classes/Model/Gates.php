@@ -13,6 +13,10 @@ class Model_Gates extends Model {
 	public $res_ok = 0;
 	public $res_err = 1;
 	public $res_hz = 2;
+
+	// Имена параметров в таблице HL_SETTING
+	const SETTING_TEST_MODE = 'testMode';
+	const SETTING_DEBUG = 'debug';
 	
 	
 	//7.04.2025 получить список всех ворот
@@ -289,35 +293,105 @@ class Model_Gates extends Model {
 			
 		$sql='select hlt.value_int as CHECKPLACEENABLE from hl_setting hlt where hlt.name=\'CHECKPLACEENABLE\'';
 			
-		
 		//echo Debug::vars('31', $sql);exit;
 		try
-				{
-				$query = DB::query(Database::SELECT, $sql)
+		{
+			$query = DB::query(Database::SELECT, $sql)
 				->execute(Database::instance('fb'))
-				->get('CHECKPLACEENABLE');;
-				} catch (Exception $e) {
-					Log::instance()->add(Log::NOTICE, '794 '. $e->getMessage());
-					//throw new ExceptionParkResident($e->getMessage());
-					throw new Exception($e->getMessage());
-				}
+				->get('CHECKPLACEENABLE');
+		} catch (Exception $e) {
+			Log::instance()->add(Log::NOTICE, '794 '. $e->getMessage());
+			//throw new ExceptionParkResident($e->getMessage());
+			// При исключении возвращаем false
+			$_SESSION['checkplaceenable'] = false;
+			return false;
+		}
 				
-				//echo Debug::vars('285', $query);exit;
-				$_SESSION['checkplaceenable']=$query;
-		return $query;
+		//echo Debug::vars('285', $query);exit;
+		// Если значение 0 (или пустое/null) — false, иначе true
+		$result = !empty($query) ? true : false;
+		$_SESSION['checkplaceenable'] = $result;
+		return $result;
 	}
-	
+
+	/**
+	 * Режим тестирования: разрешён проезд по любому идентификатору.
+	 * Если параметра нет в HL_SETTING, используется false.
+	 *
+	 * @return boolean
+	 */
+	public function getTestMode()
+	{
+		return $this->getBoolSetting(self::SETTING_TEST_MODE);
+	}
+
+	/**
+	 * Сохранить режим тестирования в HL_SETTING.
+	 *
+	 * @param  boolean $enabled
+	 * @return boolean
+	 */
+	public function setTestMode($enabled)
+	{
+		return $this->setBoolSetting(self::SETTING_TEST_MODE, $enabled);
+	}
+
+	/**
+	 * Режим отладки: команды на контроллеры и табло не подаются.
+	 * Если параметра нет в HL_SETTING, используется false.
+	 *
+	 * @return boolean
+	 */
+	public function getDebug()
+	{
+		return $this->getBoolSetting(self::SETTING_DEBUG);
+	}
+
+	/**
+	 * Сохранить режим отладки в HL_SETTING.
+	 *
+	 * @param  boolean $enabled
+	 * @return boolean
+	 */
+	public function setDebug($enabled)
+	{
+		return $this->setBoolSetting(self::SETTING_DEBUG, $enabled);
+	}
+
+	/**
+	 * Прочитать булевый параметр из HL_SETTING.
+	 *
+	 * @param  string $name
+	 * @return boolean
+	 */
+	protected function getBoolSetting($name)
+	{
+		return (bool) Setting::get($name, 0);
+	}
+
+	/**
+	 * Записать булевый параметр в HL_SETTING.
+	 *
+	 * @param  string  $name
+	 * @param  boolean $enabled
+	 * @return boolean
+	 */
+	protected function setBoolSetting($name, $enabled)
+	{
+		$setting = new Setting();
+
+		return $setting->update($name, $enabled ? 1 : 0, 'int');
+	}
+
 	public function tabloMessages() //получить данные о сообщениях табло
 	{
 		//echo Debug::vars('26', $data);exit;
 			
-		$sql='select et.name as eventName, hlm.eventcode, hlm.text as eventMessage, hlm.param, hlm.smalname from hl_messages hlm
-				left join eventtype  et on et.id_eventtype=hlm.eventcode
-				where hlm.eventcode is not null';
 		
 		$sql='select hle.name as eventName, hlm.eventcode, hlm.text as eventMessage, hlm.param, hlm.smalname from hl_messages hlm
                 left join HL_EVENTCODE  hle on hle.id=hlm.eventcode
-                where hle.id is not null';
+                where hle.id is not null
+				order by hlm.eventcode';
 		
 		try
 				{

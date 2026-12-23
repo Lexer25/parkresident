@@ -10,7 +10,6 @@
 
 class Model_Rmo extends Model {
 	
-	private $requestPort=8080;
 	private $requestPort=80;
 
 	// Имя параметра в таблице hl_setting, в котором хранится порядок вывода ворот
