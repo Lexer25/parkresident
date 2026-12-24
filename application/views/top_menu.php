@@ -16,6 +16,7 @@
 	<div class="navbar-collapse collapse">
 		
 				<ul class="nav navbar-nav">
+					<li <?php if (Arr::get($_SESSION,'menu_active')=='Dashboard/index') echo 'class="active"';?>><?php echo  HTML::anchor('dashboard/index', __('Панель управления')); ?></li>
 					<li <?php if (Arr::get($_SESSION,'menu_active')=='ParkingPlace/index') echo 'class="active"';?>><?php echo  HTML::anchor('parkingPlace', __('Паркинг'), array('class'=>'active')); ?></li>
 					<li <?php if (Arr::get($_SESSION,'menu_active')=='Place/list') echo 'class="active"';?>><?php  echo  HTML::anchor('place/list', __('Машиноместа'));?></li>
 					<li <?php if (Arr::get($_SESSION,'menu_active')=='Garage/index') echo 'class="active"';?>><?php echo  HTML::anchor('garage', __('Гараж'), array('class'=>'active')); ?></li>
