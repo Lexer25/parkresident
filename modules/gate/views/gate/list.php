@@ -78,7 +78,6 @@ $gate_readonly_attributes = $gate_can_edit ? array() : array('readonly' => 'read
 $gate_disabled_attributes = $gate_can_edit ? array() : array('disabled' => 'disabled');
 $gate_disabled_html = $gate_can_edit ? '' : ' disabled="disabled"';
 
-echo Form::open('gate/control');
 ?>
 <script type="text/javascript">
      
@@ -88,7 +87,18 @@ echo Form::open('gate/control');
 	
 </script> 
 
-	<div class="panel panel-primary">
+<ul class="nav nav-tabs" role="tablist">
+	<li role="presentation" class="active"><a href="#gate-list" aria-controls="gate-list" role="tab" data-toggle="tab"><?php echo __('Список ворот');?></a></li>
+	<li role="presentation"><a href="#gate-mode" aria-controls="gate-mode" role="tab" data-toggle="tab"><?php echo __('Режим работы');?></a></li>
+	<li role="presentation"><a href="#gate-tablo" aria-controls="gate-tablo" role="tab" data-toggle="tab"><?php echo __('Надписи на табло');?></a></li>
+	<li role="presentation"><a href="#gate-cvs" aria-controls="gate-cvs" role="tab" data-toggle="tab"><?php echo __('Подключение к cvs');?></a></li>
+</ul>
+
+<div class="tab-content">
+	<div role="tabpanel" class="tab-pane fade in active" id="gate-list">
+		<?php echo Form::open('gate/control'); ?>
+
+		<div class="panel panel-primary">
 		<div class="panel-heading">
 			<h3 class="panel-title"><?echo __('Список ворот');?></h3>
 		</div>
@@ -171,20 +181,14 @@ echo Form::open('gate/control');
 			echo Form::button('todo', __('gate_del'), array('value'=>'del','class'=>'btn btn-danger', 'type' => 'submit', 'onclick'=>'return confirm(\''.__('delete').'?\') ? true : false;'));
 			//echo Form::button('todo', __('gate_open'), array('value'=>'open','class'=>'btn btn-danger', 'type' => 'submit', 'onclick'=>'return confirm(\''.__('Open').'?\') ? true : false;'));
 		}
-		echo Form::close();
 		?>
 		
 		</div>
 	</div>
 
-	<?php
-	// Управляющие разделы показываются всем, но без авторизации поля и кнопки заблокированы.
-	echo Form::open('gate/control');
-	?>
+	<?php echo Form::close(); ?>
 
-
-
-
+	<?php echo Form::open('gate/control'); ?>
 		<div class="panel panel-primary">
 			  <div class="panel-heading">
 				<h3 class="panel-title"><?php echo __('Добавление ворот');?></h3>
@@ -202,6 +206,12 @@ echo Form::open('gate/control');
 			  </div>
 
 		</div>
+
+	<?php echo Form::close(); ?>
+	</div>
+
+	<div role="tabpanel" class="tab-pane fade" id="gate-mode">
+	<?php echo Form::open('gate/control'); ?>
 			
 
 			<div class="panel panel-primary">
@@ -254,6 +264,12 @@ echo Form::open('gate/control');
 						?>
 				  </div>
 			</div>
+
+	<?php echo Form::close(); ?>
+	</div>
+
+	<div role="tabpanel" class="tab-pane fade" id="gate-tablo">
+	<?php echo Form::open('gate/control'); ?>
 			
 			
 			
@@ -451,19 +467,22 @@ echo Form::open('gate/control');
 	</div>
 			</div>
 		</div>
+
+	<?php echo Form::close(); ?>
+	</div>
 			
 
 			
 			
 			
 			
-		<?php
-		echo Form::close();
-		?>
+	<div role="tabpanel" class="tab-pane fade" id="gate-cvs">
 <?php
 echo View::factory('gate/cvs', array(
 	'cvs_settings' => isset($cvs_settings) ? $cvs_settings : Model_Cvs::load(),
 ));
 ?>
+	</div>
+</div>
 	
   
